@@ -584,11 +584,11 @@ function FitSimulator() {
             Tap a requirement to change how well your resume backs it, and watch the score follow. This is the formula Rolewise
             uses, so your own score will never be a mystery.
           </p>
-          <dl className="mt-8 grid max-w-[440px] grid-cols-1 gap-3 min-[420px]:grid-cols-2">
+          <dl className="mt-8 grid max-w-[480px] grid-cols-1 gap-3 min-[420px]:grid-cols-2">
             {STATUS_ORDER.map((s) => (
               <div key={s} className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3">
                 <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: STATUS[s].color }} aria-hidden />
-                <dt className="text-[14px] text-white/80">{STATUS[s].label}</dt>
+                <dt className="whitespace-nowrap text-[14px] text-white/80">{STATUS[s].label}</dt>
                 <dd className="ml-auto text-[14px] font-semibold tabular-nums">{Math.round(STATUS[s].weight * 100)}%</dd>
               </div>
             ))}
