@@ -585,7 +585,7 @@ function LiveStats() {
             <dd>
               <span className="flex items-center gap-2 text-[40px] font-semibold leading-none tracking-[-0.03em] tabular-nums sm:text-[48px]">
                 <span>
-                  <span data-count={s.value}>{Math.round(s.value).toLocaleString('en-IN')}</span>
+                  <span key={s.value} data-count={s.value}>{Math.round(s.value).toLocaleString('en-IN')}</span>
                   {s.suffix}
                 </span>
                 {s.live && (
