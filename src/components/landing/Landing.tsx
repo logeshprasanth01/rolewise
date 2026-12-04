@@ -33,6 +33,9 @@ import { Mascot } from '@/components/brand/Mascot';
 import { GlossyIcon, type GlossyShape, type GlossyTone } from '@/components/brand/GlossyIcon';
 import { CtaIllustration } from '@/components/landing/CtaIllustration';
 import { openRowi } from '@/lib/rowi-events';
+import { FitRing3D, type FitCounts } from '@/components/landing/FitRing3D';
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
 /* Photos: Unsplash. */
 const photo = (id: string, w: number) => `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=${w}&q=80`;
@@ -223,7 +226,7 @@ function CtaButton({ variant = 'yellow', className = '' }: { variant?: 'yellow' 
   return (
     <Link
       href={cta.href}
-      className={`group inline-flex min-h-[50px] items-center justify-center gap-2 rounded-full px-7 text-[15px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${styles} ${className}`}
+      className={`group inline-flex min-h-[50px] items-center justify-center gap-2 rounded-full px-7 text-[15px] font-semibold transition active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${styles} ${className}`}
     >
       {cta.label}
       <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
@@ -257,9 +260,50 @@ function LineIcon({ name, size = 48, tone = 'ink' }: { name: string; size?: numb
   );
 }
 
+/** Tilts its child toward the pointer in 3D, eased so it feels weighted. Fine pointers only. */
+function Tilt({ children, max = 7 }: { children: React.ReactNode; max?: number }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    const host = el?.parentElement;
+    if (!el || !host) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    let rx = 0, ry = 0, tx = 0, ty = 0, frame = 0;
+    const tick = () => {
+      rx += (tx - rx) * 0.12;
+      ry += (ty - ry) * 0.12;
+      el.style.transform = `perspective(1200px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+      el.style.setProperty('--shine-x', `${50 + ry * 6}%`);
+      if (Math.abs(tx - rx) > 0.01 || Math.abs(ty - ry) > 0.01) frame = requestAnimationFrame(tick);
+      else frame = 0;
+    };
+    const kick = () => { if (!frame) frame = requestAnimationFrame(tick); };
+    const onMove = (e: PointerEvent) => {
+      const r = el.getBoundingClientRect();
+      ty = ((e.clientX - r.left) / r.width - 0.5) * 2 * max;
+      tx = -((e.clientY - r.top) / r.height - 0.5) * 2 * max;
+      kick();
+    };
+    const onLeave = () => { tx = 0; ty = 0; kick(); };
+    host.addEventListener('pointermove', onMove);
+    host.addEventListener('pointerleave', onLeave);
+    return () => {
+      cancelAnimationFrame(frame);
+      host.removeEventListener('pointermove', onMove);
+      host.removeEventListener('pointerleave', onLeave);
+    };
+  }, [max]);
+  return (
+    <div ref={ref} className="rwl-tilt will-change-transform">
+      {children}
+    </div>
+  );
+}
+
 function BrowserFrame({ src, alt, eager = false }: { src: string; alt: string; eager?: boolean }) {
   return (
-    <div className="overflow-hidden rounded-2xl border border-black/10 bg-[#FFFFFF] shadow-[0_40px_80px_-30px_rgba(26,23,20,0.45)]">
+    <div className="relative overflow-hidden rounded-2xl border border-black/10 bg-[#FFFFFF] shadow-[0_40px_80px_-30px_rgba(26,23,20,0.45)]">
       <div className="flex items-center gap-1.5 border-b border-[#E6E0D7] bg-[#FFFFFF] px-4 py-2.5" aria-hidden>
         <span className="h-2.5 w-2.5 rounded-full bg-[#D97968]" />
         <span className="h-2.5 w-2.5 rounded-full bg-[#D49A35]" />
@@ -350,6 +394,8 @@ function HeroBackdrop() {
   );
 }
 
+const HEADLINE = ['Prepare', 'for', 'the', 'role,', 'not', 'just', 'the', 'interview.'];
+
 const FLOATERS: { icon: LucideIcon; tone: GlossyTone; shape: GlossyShape; cls: string; depth: string; size: number; float: string; tilt: string }[] = [
   { icon: FileText, tone: 'cream', shape: 'hex', cls: 'left-[-7%] top-[30%]', depth: '-18px', size: 78, float: '', tilt: 'rw-tilt-l' },
   { icon: Target, tone: 'coral', shape: 'squircle', cls: 'right-[-4%] top-[-10%]', depth: '22px', size: 66, float: 'rwl-float-b', tilt: 'rw-tilt-r' },
@@ -390,8 +436,27 @@ function Hero() {
       <HeroBackdrop />
       <div className="relative mx-auto grid max-w-[1240px] items-center gap-16 px-5 pb-24 pt-14 md:px-8 lg:grid-cols-[1fr_1.08fr] lg:gap-10 lg:pb-28 lg:pt-20">
         <div>
-          <h1 className="rwl-enter text-[44px] font-semibold leading-[1.02] tracking-[-0.035em] [text-wrap:balance] sm:text-[58px] lg:text-[68px]">
-            Prepare for the role, not just the interview.
+          <h1 className="text-[44px] font-semibold leading-[1.02] tracking-[-0.035em] [text-wrap:balance] sm:text-[58px] lg:text-[68px]">
+            {HEADLINE.map((w, i) => (
+              <React.Fragment key={i}>
+                <span className="rwl-word">
+                  <span style={{ animationDelay: `${80 + i * 70}ms` }}>
+                    {w === 'role,' ? (
+                      <span className="relative inline-block">
+                        role
+                        <svg className="rwl-underline" viewBox="0 0 200 24" preserveAspectRatio="none" aria-hidden>
+                          <path d="M4 16 C 50 6, 110 4, 196 12" />
+                        </svg>
+                      </span>
+                    ) : (
+                      w.replace(',', '')
+                    )}
+                    {w.endsWith(',') ? ',' : ''}
+                  </span>
+                </span>
+                {i < HEADLINE.length - 1 ? ' ' : ''}
+              </React.Fragment>
+            ))}
           </h1>
           <p className="rwl-enter mt-6 max-w-[520px] text-[18px] leading-relaxed text-[#3F3A2E] [animation-delay:120ms]">
             Find a job or paste your own, then add your resume. Rolewise shows how well you fit each requirement, turns the gaps
@@ -445,28 +510,164 @@ function Hero() {
 }
 
 /* ------------------------------------------------------------------ */
+/* Live numbers                                                        */
+/* ------------------------------------------------------------------ */
+
+function LiveStats() {
+  const [jobs, setJobs] = useState<number | null>(null);
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    let alive = true;
+    fetch('/api/jobs?page=1')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { total?: number } | null) => {
+        if (alive && d && typeof d.total === 'number' && d.total > 0) setJobs(d.total);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const stats = [
+    { value: jobs ?? 2000, suffix: jobs ? '' : '+', label: 'real openings right now', live: true },
+    { value: 50, suffix: '+', label: 'company career boards, synced hourly' },
+    { value: 4, suffix: '', label: 'fit levels, each with the resume line behind it' },
+    { value: 3, suffix: '', label: 'ways to practise: text, voice and video' },
+  ];
+
+  // Count up once the strip scrolls into view.
+  useEffect(() => {
+    const root = ref.current;
+    if (!root) return;
+    const nums = Array.from(root.querySelectorAll<HTMLElement>('[data-count]'));
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const fmt = (n: number) => Math.round(n).toLocaleString('en-IN');
+    if (reduce) {
+      nums.forEach((el) => (el.textContent = fmt(Number(el.dataset.count))));
+      return;
+    }
+    const tweens: gsap.core.Tween[] = [];
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (!e.isIntersecting) return;
+        io.disconnect();
+        nums.forEach((el, i) => {
+          const obj = { v: 0 };
+          tweens.push(
+            gsap.to(obj, {
+              v: Number(el.dataset.count),
+              duration: 1.6,
+              delay: i * 0.08,
+              ease: 'power3.out',
+              onUpdate: () => {
+                el.textContent = fmt(obj.v);
+              },
+            }),
+          );
+        });
+      },
+      { threshold: 0.4 },
+    );
+    io.observe(root);
+    return () => {
+      io.disconnect();
+      tweens.forEach((t) => t.kill());
+    };
+  }, [jobs]);
+
+  return (
+    <section ref={ref} aria-label="Rolewise in numbers" className="border-b border-[#E6E0D7] bg-white">
+      <dl className="mx-auto grid max-w-[1240px] grid-cols-2 gap-y-8 px-5 py-10 md:px-8 lg:grid-cols-4 lg:py-12">
+        {stats.map((s) => (
+          <div key={s.label} data-reveal className="border-l border-[#E6E0D7] pl-5 first:border-l-0 first:pl-0 max-lg:[&:nth-child(3)]:border-l-0 max-lg:[&:nth-child(3)]:pl-0">
+            <dt className="sr-only">{s.label}</dt>
+            <dd>
+              <span className="flex items-center gap-2 text-[40px] font-semibold leading-none tracking-[-0.03em] tabular-nums sm:text-[48px]">
+                <span>
+                  <span data-count={s.value}>{Math.round(s.value).toLocaleString('en-IN')}</span>
+                  {s.suffix}
+                </span>
+                {s.live && (
+                  <span className="relative ml-1 flex h-2.5 w-2.5" title="Live">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#6FA77F] opacity-60 motion-reduce:hidden" />
+                    <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#6FA77F]" />
+                  </span>
+                )}
+              </span>
+              <span className="mt-2 block max-w-[220px] text-[14px] leading-snug text-[#5E554B]" aria-hidden>
+                {s.label}
+              </span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
 /* Product tabs                                                        */
 /* ------------------------------------------------------------------ */
+
+const TAB_MS = 6500;
 
 function ProductTabs({ active, setActive }: { active: TabId; setActive: (t: TabId) => void }) {
   const tab = TABS.find((t) => t.id === active) ?? TABS[0];
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const sectionRef = useRef<HTMLElement>(null);
+  // Tabs play through on their own until someone picks one; hover, focus or scrolling away pauses them.
+  const [auto, setAuto] = useState(true);
+  const [hold, setHold] = useState(false);
+  const [inView, setInView] = useState(false);
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const id = requestAnimationFrame(() => setAuto(false));
+      return () => cancelAnimationFrame(id);
+    }
+    const io = new IntersectionObserver(([e]) => setInView(e.isIntersecting), { threshold: 0.35 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  const playing = auto && inView && !hold;
+  const advance = () => {
+    const i = TABS.findIndex((t) => t.id === active);
+    setActive(TABS[(i + 1) % TABS.length].id);
+  };
+  const pick = (id: TabId) => {
+    setAuto(false);
+    setActive(id);
+  };
 
   const onKey = (e: React.KeyboardEvent, i: number) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
     e.preventDefault();
     const next = (i + (e.key === 'ArrowRight' ? 1 : -1) + TABS.length) % TABS.length;
-    setActive(TABS[next].id);
+    pick(TABS[next].id);
     tabRefs.current[next]?.focus();
   };
 
   return (
-    <section id="product" className="mx-auto max-w-[1240px] scroll-mt-20 px-5 py-24 md:px-8 lg:py-28">
-      <h2 className="max-w-[720px] text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] [text-wrap:balance] sm:text-[46px]">
+    <section
+      ref={sectionRef}
+      id="product"
+      className="mx-auto max-w-[1240px] scroll-mt-20 px-5 py-24 md:px-8 lg:py-28"
+    >
+      <h2 data-reveal className="max-w-[720px] text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] [text-wrap:balance] sm:text-[46px]">
         Everything for your next job move, from finding the role to your final answer
       </h2>
 
-      <div role="tablist" aria-label="Rolewise features" className="mt-10 flex gap-2 overflow-x-auto pb-2 [scrollbar-width:none]">
+      <div
+        data-reveal
+        role="tablist"
+        aria-label="Rolewise features"
+        onPointerEnter={() => setHold(true)}
+        onPointerLeave={() => setHold(false)}
+        onFocusCapture={() => setHold(true)}
+        onBlurCapture={() => setHold(false)}
+        className="mt-10 flex gap-2 overflow-x-auto pb-2 [scrollbar-width:none]">
         {TABS.map((t, i) => {
           const on = t.id === active;
           return (
@@ -480,14 +681,23 @@ function ProductTabs({ active, setActive }: { active: TabId; setActive: (t: TabI
               aria-selected={on}
               aria-controls={`panel-${t.id}`}
               tabIndex={on ? 0 : -1}
-              onClick={() => setActive(t.id)}
+              onClick={() => pick(t.id)}
               onKeyDown={(e) => onKey(e, i)}
-              className={`flex min-h-[48px] shrink-0 items-center gap-2.5 rounded-full border px-4 pr-5 text-[15px] font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A1714] focus-visible:ring-offset-2 ${
+              className={`relative flex min-h-[48px] shrink-0 items-center gap-2.5 overflow-hidden rounded-full border px-4 pr-5 text-[15px] font-medium transition active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A1714] focus-visible:ring-offset-2 ${
                 on ? 'border-[#1A1714] bg-[#1A1714] text-white' : 'border-[#E6E0D7] bg-[#FFFFFF] text-[#3B342D] hover:border-[#1A1714]/40'
               }`}
             >
               <LineIcon name={t.icon} tone="bare" />
               {t.label}
+              {on && auto && (
+                <span
+                  key={t.id}
+                  className="rwl-progress"
+                  style={{ animationDuration: `${TAB_MS}ms`, animationPlayState: playing ? 'running' : 'paused' }}
+                  onAnimationEnd={advance}
+                  aria-hidden
+                />
+              )}
             </button>
           );
         })}
@@ -498,7 +708,7 @@ function ProductTabs({ active, setActive }: { active: TabId; setActive: (t: TabI
         role="tabpanel"
         id={`panel-${tab.id}`}
         aria-labelledby={`tab-${tab.id}`}
-        className={`rwl-fade mt-6 grid items-center gap-10 overflow-hidden rounded-[32px] bg-gradient-to-br ${tab.tint} p-6 sm:p-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-14 lg:p-14`}
+        className={`rwl-swap mt-6 grid items-center gap-10 overflow-hidden rounded-[32px] bg-gradient-to-br ${tab.tint} p-6 sm:p-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-14 lg:p-14`}
       >
         <div>
           <LineIcon name={tab.icon} size={52} />
@@ -515,7 +725,15 @@ function ProductTabs({ active, setActive }: { active: TabId; setActive: (t: TabI
             ))}
           </ul>
         </div>
-        <BrowserFrame src={tab.image} alt={tab.alt} />
+        <Tilt>
+          <BrowserFrame src={tab.image} alt={tab.alt} />
+        </Tilt>
+      </div>
+      {/* Preload the other screens so switching tabs never flashes. */}
+      <div className="hidden" aria-hidden>
+        {TABS.filter((t) => t.id !== tab.id).map((t) => (
+          <img key={t.id} src={t.image} alt="" loading="lazy" />
+        ))}
       </div>
     </section>
   );
@@ -577,7 +795,7 @@ function FitSimulator() {
       <div className="relative mx-auto grid max-w-[1240px] gap-12 px-5 md:px-8 lg:grid-cols-[0.85fr_1.15fr] lg:gap-16">
         <div className="lg:sticky lg:top-28 lg:self-start">
           <LineIcon name="chart-increasing" size={52} tone="yellow" />
-          <h2 className="mt-6 text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] [text-wrap:balance] sm:text-[46px]">
+          <h2 data-reveal className="mt-6 text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] [text-wrap:balance] sm:text-[46px]">
             A score you can check yourself
           </h2>
           <p className="mt-5 max-w-[440px] text-[17px] leading-relaxed text-white/70">
@@ -595,7 +813,9 @@ function FitSimulator() {
           </dl>
         </div>
 
-        <div className="rounded-[28px] bg-[#FFFFFF] p-6 text-[#1A1714] shadow-[0_40px_80px_-30px_rgba(0,0,0,0.6)] sm:p-8">
+        <div className="relative">
+        <FitRing3D counts={counts as FitCounts} />
+        <div className="relative z-10 rounded-[28px] bg-[#FFFFFF] p-6 text-[#1A1714] shadow-[0_40px_80px_-30px_rgba(0,0,0,0.6)] sm:p-8">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <p className="text-[14px] font-medium text-[#5E554B]">Sample role: Business Analyst</p>
@@ -652,6 +872,7 @@ function FitSimulator() {
             </p>
           </div>
         </div>
+        </div>
       </div>
     </section>
   );
@@ -706,7 +927,7 @@ function Practice() {
         </div>
 
         <div>
-          <h2 className="text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] [text-wrap:balance] sm:text-[46px]">
+          <h2 data-reveal className="text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] [text-wrap:balance] sm:text-[46px]">
             Rehearse the way you will actually answer
           </h2>
           <p className="mt-5 text-[17px] leading-relaxed text-[#5E554B]">
@@ -764,14 +985,14 @@ function FirstTen() {
     <section id="start" className="scroll-mt-20 bg-[#FFFFFF] py-24 lg:py-28">
       <div className="mx-auto max-w-[1240px] px-5 md:px-8">
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
-          <h2 className="max-w-[620px] text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] [text-wrap:balance] sm:text-[46px]">
+          <h2 data-reveal className="max-w-[620px] text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] [text-wrap:balance] sm:text-[46px]">
             Your first ten minutes, so nothing trips you up
           </h2>
           <p className="max-w-[420px] text-[16px] leading-relaxed text-[#5E554B]">The places people usually get stuck, answered before you get there.</p>
         </div>
         <ul className="mt-14 grid gap-5 md:grid-cols-2 lg:grid-cols-4">
           {FIRST_TEN.map((s) => (
-            <li key={s.title} className="flex flex-col rounded-[24px] border border-[#E6E0D7] bg-white p-6">
+            <li key={s.title} data-reveal className="flex flex-col rounded-[24px] border border-[#E6E0D7] bg-white p-6">
               <LineIcon name={s.icon} size={48} />
               <h3 className="mt-5 text-[19px] font-semibold leading-snug">{s.title}</h3>
               <p className="mt-2 text-[15px] leading-relaxed text-[#5E554B]">{s.body}</p>
@@ -791,12 +1012,12 @@ function Moments() {
   ];
   return (
     <section className="mx-auto max-w-[1240px] px-5 py-24 md:px-8 lg:py-28">
-      <h2 className="max-w-[680px] text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] [text-wrap:balance] sm:text-[46px]">
+      <h2 data-reveal className="max-w-[680px] text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] [text-wrap:balance] sm:text-[46px]">
         Built for the moments that decide an interview
       </h2>
       <div className="mt-14 grid gap-6 md:grid-cols-3">
         {items.map((c) => (
-          <figure key={c.title} className={`overflow-hidden rounded-[28px] ${c.tint}`}>
+          <figure key={c.title} data-reveal className={`overflow-hidden rounded-[28px] ${c.tint}`}>
             <img src={photo(c.id, 800)} alt={c.alt} loading="lazy" className="aspect-[4/3] w-full bg-black/5 object-cover" />
             <figcaption className="p-6">
               <h3 className="text-[20px] font-semibold">{c.title}</h3>
@@ -822,7 +1043,7 @@ function Trust() {
       <div className="relative mx-auto grid max-w-[1240px] items-center gap-12 px-5 md:px-8 lg:grid-cols-[0.8fr_1.2fr]">
         <div>
           <LineIcon name="shield" size={52} tone="yellow" />
-          <h2 className="mt-6 text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] [text-wrap:balance] sm:text-[46px]">
+          <h2 data-reveal className="mt-6 text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] [text-wrap:balance] sm:text-[46px]">
             Rowi, a prep buddy you can trust
           </h2>
           <p className="mt-4 max-w-[400px] text-[17px] leading-relaxed text-white/70">
@@ -831,7 +1052,7 @@ function Trust() {
         </div>
         <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-1">
           {items.map((p) => (
-            <div key={p.title} className="flex gap-4 rounded-3xl border border-white/15 bg-white/[0.07] p-6 backdrop-blur-sm">
+            <div key={p.title} data-reveal className="flex gap-4 rounded-3xl border border-white/15 bg-white/[0.07] p-6 backdrop-blur-sm">
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#FFD84D] text-[#1A1714]">
                 <p.icon className="h-5 w-5" aria-hidden />
               </span>
@@ -852,7 +1073,7 @@ function Faq() {
   return (
     <section id="faq" className="mx-auto grid max-w-[1240px] scroll-mt-20 gap-12 px-5 py-24 md:px-8 lg:grid-cols-[0.8fr_1.2fr] lg:py-28">
       <div className="lg:sticky lg:top-28 lg:self-start">
-        <h2 className="text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] sm:text-[46px]">Questions, answered</h2>
+        <h2 data-reveal className="text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] sm:text-[46px]">Questions, answered</h2>
         <p className="mt-4 max-w-[380px] text-[16px] leading-relaxed text-[#5E554B]">
           The things people ask most before they start. Anything else, Rowi is around.
         </p>
@@ -925,6 +1146,23 @@ export function Landing() {
   const [scrolled, setScrolled] = useState(false);
   const [tab, setTab] = useState<TabId>('jobs');
   const { session } = useAuth();
+
+  // Scroll reveals: content rises into place as it enters the viewport.
+  useEffect(() => {
+    gsap.registerPlugin(ScrollTrigger);
+    const mm = gsap.matchMedia();
+    mm.add('(prefers-reduced-motion: no-preference)', () => {
+      const els = gsap.utils.toArray<HTMLElement>('.rwl [data-reveal]');
+      gsap.set(els, { autoAlpha: 0, y: 28 });
+      ScrollTrigger.batch(els, {
+        start: 'top 90%',
+        once: true,
+        onEnter: (batch) =>
+          gsap.to(batch, { autoAlpha: 1, y: 0, duration: 0.8, ease: 'power3.out', stagger: 0.07, overwrite: true, clearProps: 'transform' }),
+      });
+    });
+    return () => mm.revert();
+  }, []);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
@@ -1009,6 +1247,7 @@ export function Landing() {
 
       <main id="main">
         <Hero />
+        <LiveStats />
 
 
 
@@ -1021,7 +1260,7 @@ export function Landing() {
         <Faq />
 
         <section className="px-5 pb-12 md:px-8">
-          <div className="rwl-cta-bg relative mx-auto max-w-[1240px] overflow-hidden rounded-[36px] px-8 py-14 sm:px-14 lg:px-20 lg:py-20">
+          <div data-reveal className="rwl-cta-bg relative mx-auto max-w-[1240px] overflow-hidden rounded-[36px] px-8 py-14 sm:px-14 lg:px-20 lg:py-20">
             <div className="pointer-events-none absolute -right-10 -top-10 h-72 w-72 rounded-full bg-white/30 blur-3xl" aria-hidden />
             <div className="relative grid items-center gap-10 lg:grid-cols-[1.3fr_0.7fr]">
               <div>
