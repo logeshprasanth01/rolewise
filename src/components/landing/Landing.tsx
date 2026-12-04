@@ -17,11 +17,13 @@ import {
   Clock,
   FileText,
   Info,
+  LayoutDashboard,
   Lock,
   Menu,
   MessageSquare,
   Mic,
   RotateCcw,
+  Search,
   Video,
   X,
 } from 'lucide-react';
@@ -43,15 +45,15 @@ const PHOTOS = {
   interview: '1758520144437-f068ecaf0d83',
 };
 
-const NAV = [
-  { href: '#product', label: 'Product' },
+type TabId = 'jobs' | 'fit' | 'prep' | 'interview' | 'tracker' | 'home';
+
+const NAV: { href: string; label: string; tab?: TabId }[] = [
+  { href: '#product', label: 'Product', tab: 'fit' },
+  { href: '#product', label: 'Find jobs', tab: 'jobs' },
   { href: '#fit', label: 'Fit score' },
   { href: '#practice', label: 'Practice' },
-  { href: '#start', label: 'Getting started' },
   { href: '#faq', label: 'FAQ' },
 ];
-
-type TabId = 'fit' | 'prep' | 'interview' | 'tracker';
 
 
 
@@ -67,36 +69,47 @@ const TABS: {
   tint: string;
 }[] = [
   {
+    id: 'jobs',
+    label: 'Find jobs',
+    icon: 'search',
+    title: 'Real openings in every field, updated hourly',
+    body: 'Browse live jobs from more than 50 company career boards and Amazon India. Read the full job description inside Rolewise, then check your fit in one tap.',
+    points: ['Filter by field, experience, location and work type', 'New badges and an alert for jobs since your last visit', 'Only Apply leaves Rolewise, for the original posting'],
+    image: '/landing/v2-find-jobs.webp',
+    alt: 'Find jobs page with 2,237 openings, quick filters and new-job alerts',
+    tint: 'from-[#FFF3C2] to-[#FFE07A]',
+  },
+  {
     id: 'fit',
     label: 'Role fit',
     icon: 'bullseye',
     title: 'See how well you fit, requirement by requirement',
     body: 'One score for the role, with every requirement matched to the line in your resume that backs it, or marked as a gap.',
-    points: ['Strong, transferable, needs evidence or not shown', 'The legend doubles as a filter', 'The formula is one click away'],
-    image: '/landing/role-fit.webp',
-    alt: 'Role fit page showing an 84% strong fit and a breakdown of each requirement',
-    tint: 'from-[#FFF3C2] to-[#FFE07A]',
+    points: ['Strong match, related experience, needs evidence or not shown', 'Tabs to improve your resume and see similar jobs', 'How it’s scored is one click away'],
+    image: '/landing/v2-role-fit.webp',
+    alt: 'Role fit page showing a 100% strong fit with every requirement marked Strong match',
+    tint: 'from-[#E4F1E7] to-[#BFDFC7]',
   },
   {
     id: 'prep',
     label: 'Prep plan',
     icon: 'clipboard',
     title: 'Your gaps become a plan you can finish',
-    body: 'Each weak requirement turns into a prep item, ordered with gaps first. Mark items as prepared and the plan keeps your place.',
-    points: ['Quotes the job requirement it came from', '"Start here" on the next item', 'Progress is saved to your account'],
-    image: '/landing/prep.webp',
-    alt: 'Preparation plan with a progress card and numbered prep items',
-    tint: 'from-[#E4F1E7] to-[#BFDFC7]',
+    body: 'Each requirement turns into a focus area, weakest first. Mark items as prepared and the plan keeps your place.',
+    points: ['Quotes the job requirement it came from', '“Start here” on the next item', 'Start a mock interview straight from the plan'],
+    image: '/landing/v2-prep.webp',
+    alt: 'Interview prep plan with a progress card, focus areas and a Start mock interview button',
+    tint: 'from-[#F7EBD3] to-[#EBCB8E]',
   },
   {
     id: 'interview',
     label: 'Mock interview',
     icon: 'speech-balloon',
     title: 'Questions written for this job',
-    body: 'Practise with interview questions built from the job description, and get feedback on relevance and structure for each answer.',
-    points: ['Feedback on every answer', 'Clear progress while it reviews', 'Your answer is kept if Rowi is busy'],
-    image: '/landing/dlg-review.webp',
-    alt: 'Rolewise reviewing an answer with a stepped progress window',
+    body: 'Five questions built from the job description and your resume, each naming the skill it tests. Answer by text, voice or video, and Rowi reviews what you say and how you say it.',
+    points: ['A mock interview for a job, or quick general drills', 'Feedback on every answer', 'Answers are saved as you go'],
+    image: '/landing/v2-mock-interview.webp',
+    alt: 'Mock interview with Rowi showing question 1 of 5 and an answer box',
     tint: 'from-[#FBE6E1] to-[#F2C4B9]',
   },
   {
@@ -104,18 +117,29 @@ const TABS: {
     label: 'Job tracker',
     icon: 'briefcase',
     title: 'Every application, with its prep attached',
-    body: 'Track each role and its status in one board, and jump from any job straight into its fit analysis and plan.',
-    points: ['A status for every role', 'Follow-up reminders', 'Linked to analysis and prep'],
-    image: '/landing/jobs.webp',
-    alt: 'Job tracker listing applications with their status',
-    tint: 'from-[#F7EBD3] to-[#EBCB8E]',
+    body: 'Track each role from Saved to Offer, change its stage in place, and jump from any job straight into its fit and plan.',
+    points: ['Six stages, from Saved to Closed', 'Follow-ups due and your response rate', 'Log jobs you applied to elsewhere'],
+    image: '/landing/v2-tracker.webp',
+    alt: 'Job tracker with application stats, stage filters and saved jobs',
+    tint: 'from-[#FFF3C2] to-[#FFE07A]',
+  },
+  {
+    id: 'home',
+    label: 'Home',
+    icon: 'dashboard',
+    title: 'Your next step, and the market for your role',
+    body: 'Home shows where you stand today and what the job market looks like for the role you want.',
+    points: ['Open roles for your target role and how many are new', 'Where they’re hiring and the experience mix', 'Rowi suggests one next step'],
+    image: '/landing/v2-dashboard.webp',
+    alt: 'Rolewise home with application stats and open roles for Product Designer',
+    tint: 'from-[#E4F1E7] to-[#BFDFC7]',
   },
 ];
 
 type Status = 'strong' | 'transferable' | 'evidence' | 'missing';
 const STATUS: Record<Status, { label: string; weight: number; color: string; chip: string }> = {
-  strong: { label: 'Strong', weight: 1, color: '#6FA77F', chip: 'bg-[#6FA77F]/15 text-[#3F7A50]' },
-  transferable: { label: 'Transferable', weight: 0.6, color: '#D49A35', chip: 'bg-[#D49A35]/15 text-[#8A5F14]' },
+  strong: { label: 'Strong match', weight: 1, color: '#6FA77F', chip: 'bg-[#6FA77F]/15 text-[#3F7A50]' },
+  transferable: { label: 'Related experience', weight: 0.6, color: '#D49A35', chip: 'bg-[#D49A35]/15 text-[#8A5F14]' },
   evidence: { label: 'Needs evidence', weight: 0.3, color: '#A3A4AA', chip: 'bg-[#6B6259]/12 text-[#55575C]' },
   missing: { label: 'Not shown', weight: 0, color: '#D97968', chip: 'bg-[#D97968]/15 text-[#A2483A]' },
 };
@@ -138,7 +162,7 @@ const FIRST_TEN = [
   {
     icon: 'bullseye',
     title: 'Add the job and your resume',
-    body: 'You will see "Resume read · N words" when it worked, so you know your real experience is being used.',
+    body: 'Paste a job or pick one in Find jobs. You will see "Resume read · N words" when it worked, so you know your real experience is being used.',
   },
   {
     icon: 'chart-increasing',
@@ -163,7 +187,11 @@ const FAQS = [
   },
   {
     q: 'How is the fit score calculated?',
-    a: 'Each requirement counts equally. Strong evidence counts 100%, transferable experience 60%, needs more evidence 30% and not shown 0%. You can try it in the fit score section above.',
+    a: 'Each requirement counts equally. Strong match counts 100%, related experience 60%, needs evidence 30% and not shown 0%. You can try it in the fit score section above.',
+  },
+  {
+    q: 'Where do the jobs in Find jobs come from?',
+    a: 'Real openings from more than 50 company career boards and Amazon India, refreshed every hour. Apply always opens the company’s original posting.',
   },
   {
     q: 'What happens to my resume?',
@@ -211,6 +239,8 @@ const LINE_ICONS: Record<string, LucideIcon> = {
   'video-camera': Video,
   briefcase: Briefcase,
   'page-facing-up': FileText,
+  search: Search,
+  dashboard: LayoutDashboard,
   'chart-increasing': Gauge,
   shield: ShieldCheck,
 };
@@ -364,8 +394,8 @@ function Hero() {
             Prepare for the role, not just the interview.
           </h1>
           <p className="rwl-enter mt-6 max-w-[520px] text-[18px] leading-relaxed text-[#3F3A2E] [animation-delay:120ms]">
-            Add a job and your resume. Rolewise shows how well you fit each requirement, turns the gaps into a prep plan, and
-            runs mock interviews written for that exact role.
+            Find a job or paste your own, then add your resume. Rolewise shows how well you fit each requirement, turns the gaps
+            into a prep plan, and runs mock interviews written for that exact role.
           </p>
           <div className="rwl-enter mt-9 flex flex-col gap-3 [animation-delay:220ms] sm:flex-row sm:items-center">
             <CtaButton variant="ink" />
@@ -433,7 +463,7 @@ function ProductTabs({ active, setActive }: { active: TabId; setActive: (t: TabI
   return (
     <section id="product" className="mx-auto max-w-[1240px] scroll-mt-20 px-5 py-24 md:px-8 lg:py-28">
       <h2 className="max-w-[720px] text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] [text-wrap:balance] sm:text-[46px]">
-        Everything for one role, from first read to final answer
+        Everything for your next job move, from finding the role to your final answer
       </h2>
 
       <div role="tablist" aria-label="Rolewise features" className="mt-10 flex gap-2 overflow-x-auto pb-2 [scrollbar-width:none]">
@@ -680,7 +710,7 @@ function Practice() {
             Rehearse the way you will actually answer
           </h2>
           <p className="mt-5 text-[17px] leading-relaxed text-[#5E554B]">
-            Knowing an answer and saying it are different skills. Pick the format that feels hardest.
+            Knowing an answer and saying it are different skills. Practise for a specific job or run quick drills, in the format that feels hardest.
           </p>
 
           <div role="radiogroup" aria-label="Practice mode" className="mt-8 grid grid-cols-3 gap-1.5 rounded-2xl bg-[#E9E7DF] p-1.5">
@@ -783,7 +813,7 @@ function Trust() {
   const items = [
     { icon: Lock, title: 'Your resume stays yours', body: 'Saved to your account and used only to match the jobs you add.' },
     { icon: FileText, title: 'No guessed resume text', body: 'If a file cannot be read, Rolewise says so and offers a manual option.' },
-    { icon: CheckCircle2, title: 'Answers are never lost', body: "If Rowi can't give feedback right away, your recording is kept. Retry, or type the answer instead." },
+    { icon: CheckCircle2, title: 'Answers are never lost', body: "Every answer is saved as you go. If Rowi can't give feedback right away, your recording is kept." },
   ];
   return (
     <section className="rwl-hero-bg relative overflow-hidden py-24 text-white lg:py-28">
@@ -893,7 +923,7 @@ function Faq() {
 export function Landing() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [tab, setTab] = useState<TabId>('fit');
+  const [tab, setTab] = useState<TabId>('jobs');
   const { session } = useAuth();
 
   useEffect(() => {
@@ -926,8 +956,9 @@ export function Landing() {
           <nav aria-label="Main" className="hidden items-center gap-7 lg:flex">
             {NAV.map((n) => (
               <a
-                key={n.href}
+                key={n.label}
                 href={n.href}
+                onClick={() => n.tab && setTab(n.tab)}
                 className="inline-flex min-h-[44px] items-center rounded-md px-1 text-[15px] font-medium text-[#4D453C] transition-colors hover:text-[#1A1714] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A1714] focus-visible:ring-offset-2"
               >
                 {n.label}
@@ -958,7 +989,7 @@ export function Landing() {
         {menuOpen && (
           <div className="border-t border-[#E6E0D7] px-5 pb-6 pt-2 lg:hidden">
             {NAV.map((n) => (
-              <a key={n.href} href={n.href} onClick={() => setMenuOpen(false)} className="block border-b border-[#E6E0D7] py-4 text-[17px] font-medium">
+              <a key={n.label} href={n.href} onClick={() => { if (n.tab) setTab(n.tab); setMenuOpen(false); }} className="block border-b border-[#E6E0D7] py-4 text-[17px] font-medium">
                 {n.label}
               </a>
             ))}
@@ -1029,6 +1060,7 @@ export function Landing() {
               <p className="font-semibold">Product</p>
               <ul className="mt-2 space-y-0.5 text-[#5E554B]">
                 <li><a href="#product" className="inline-flex min-h-[32px] items-center hover:text-[#1A1714]">Features</a></li>
+                <li><a href="#product" onClick={() => setTab('jobs')} className="inline-flex min-h-[32px] items-center hover:text-[#1A1714]">Find jobs</a></li>
                 <li><a href="#fit" className="inline-flex min-h-[32px] items-center hover:text-[#1A1714]">Fit score</a></li>
                 <li><a href="#practice" className="inline-flex min-h-[32px] items-center hover:text-[#1A1714]">Practice</a></li>
               </ul>
