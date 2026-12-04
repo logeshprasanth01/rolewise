@@ -724,7 +724,6 @@ html, body {
 .rwl-swap { animation: rwl-swap .55s cubic-bezier(.23,1,.32,1); }
 @keyframes rwl-swap { from { opacity: 0; transform: translateY(10px) scale(.985); filter: blur(6px); } to { opacity: 1; transform: none; filter: blur(0); } }
 .rwl-tilt { transform-style: preserve-3d; }
-.rwl-ring canvas { display: block; }
 @media (prefers-reduced-motion: reduce) {
   .rwl-word > span { animation: none; transform: none; }
   .rwl-underline path { animation: none; stroke-dashoffset: 0; }
@@ -737,3 +736,27 @@ html, body {
   .rwl-bento:hover { transform: translateY(-4px); box-shadow: 0 30px 60px -30px rgba(26,23,20,.45); }
 }
 @media (prefers-reduced-motion: reduce) { .rwl-bento, .rwl-bento:hover { transition: none; transform: none; } }
+
+/* Fit score: border light beam, band-coloured glow, faint dot grid */
+@property --rwl-beam { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
+.rwl-beam::before {
+  content: ''; position: absolute; inset: -1.5px; border-radius: inherit; padding: 1.5px; pointer-events: none;
+  background: conic-gradient(from var(--rwl-beam), transparent 0deg, transparent 250deg, rgba(255,216,77,.0) 260deg, #FFD84D 320deg, #FFF6D1 340deg, transparent 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: rwl-beam-spin 7s linear infinite;
+}
+.rwl-beam::after {
+  content: ''; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; z-index: -1;
+  background: conic-gradient(from var(--rwl-beam), transparent 0deg, transparent 280deg, rgba(255,216,77,.55) 330deg, transparent 360deg);
+  filter: blur(14px); animation: rwl-beam-spin 7s linear infinite;
+}
+@keyframes rwl-beam-spin { to { --rwl-beam: 360deg; } }
+.rwl-fit-glow { filter: blur(70px); opacity: .28; transition: background-color .8s cubic-bezier(.23,1,.32,1); }
+.rwl-dots {
+  background-image: radial-gradient(rgba(255,255,255,.09) 1px, transparent 1.2px);
+  background-size: 22px 22px;
+  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 70% 45%, #000 20%, transparent 75%);
+  mask-image: radial-gradient(ellipse 70% 60% at 70% 45%, #000 20%, transparent 75%);
+}
+@media (prefers-reduced-motion: reduce) { .rwl-beam::before, .rwl-beam::after { animation: none; } .rwl-fit-glow { transition: none; } }

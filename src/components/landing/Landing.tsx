@@ -34,7 +34,6 @@ import { Mascot } from '@/components/brand/Mascot';
 import { GlossyIcon, type GlossyShape, type GlossyTone } from '@/components/brand/GlossyIcon';
 import { CtaIllustration } from '@/components/landing/CtaIllustration';
 import { openRowi } from '@/lib/rowi-events';
-import { FitRing3D, type FitCounts } from '@/components/landing/FitRing3D';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
@@ -848,6 +847,13 @@ function bandFor(score: number) {
   return { label: 'Stretch role', cls: 'bg-[#D97968]/15 text-[#A2483A]' };
 }
 
+const GLOW: Record<string, string> = {
+  'Strong fit': '#6FA77F',
+  'Good fit': '#FFD84D',
+  'Partial fit': '#D49A35',
+  'Stretch role': '#D97968',
+};
+
 function FitSimulator() {
   const [reqs, setReqs] = useState(SAMPLE_REQS);
   const score = useMemo(() => Math.round((reqs.reduce((s, r) => s + STATUS[r.status].weight, 0) / reqs.length) * 100), [reqs]);
@@ -861,6 +867,7 @@ function FitSimulator() {
 
   return (
     <section id="fit" className="relative scroll-mt-20 overflow-hidden bg-[#1A1714] py-24 text-white lg:py-28">
+      <div className="rwl-dots pointer-events-none absolute inset-0" aria-hidden />
       <CursorGlow x={22} y={18} size={520} />
       <div className="relative mx-auto grid max-w-[1240px] gap-12 px-5 md:px-8 lg:grid-cols-[0.85fr_1.15fr] lg:gap-16">
         <div className="relative z-10 lg:sticky lg:top-28 lg:self-start">
@@ -884,8 +891,13 @@ function FitSimulator() {
         </div>
 
         <div className="relative">
-        <FitRing3D counts={counts as FitCounts} />
-        <div className="relative z-10 rounded-[28px] bg-[#FFFFFF] p-6 text-[#1A1714] shadow-[0_40px_80px_-30px_rgba(0,0,0,0.6)] sm:p-8">
+        {/* Soft glow behind the card; its colour follows the fit band. */}
+        <div
+          className="rwl-fit-glow pointer-events-none absolute -inset-10 rounded-[48px]"
+          style={{ backgroundColor: GLOW[band.label] ?? '#FFD84D' }}
+          aria-hidden
+        />
+        <div className="rwl-beam relative z-10 rounded-[28px] bg-[#FFFFFF] p-6 text-[#1A1714] shadow-[0_40px_80px_-30px_rgba(0,0,0,0.6)] sm:p-8">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <p className="text-[14px] font-medium text-[#5E554B]">Sample role: Business Analyst</p>
