@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   Target,
   ArrowUpRight,
+  Bell,
   CheckCircle2,
   ChevronDown,
   Clock,
@@ -301,6 +302,21 @@ function Tilt({ children, max = 7 }: { children: React.ReactNode; max?: number }
   );
 }
 
+/** Small pill label above a section heading. */
+function Eyebrow({ children, dark = false }: { children: React.ReactNode; dark?: boolean }) {
+  return (
+    <span
+      data-reveal
+      className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[13px] font-medium ${
+        dark ? 'border-white/15 bg-white/[0.06] text-white/75' : 'border-[#E6E0D7] bg-white text-[#5E554B]'
+      }`}
+    >
+      <span className="h-1.5 w-1.5 rounded-full bg-[#FFD84D]" aria-hidden />
+      {children}
+    </span>
+  );
+}
+
 function BrowserFrame({ src, alt, eager = false }: { src: string; alt: string; eager?: boolean }) {
   return (
     <div className="relative overflow-hidden rounded-2xl border border-black/10 bg-[#FFFFFF] shadow-[0_40px_80px_-30px_rgba(26,23,20,0.45)]">
@@ -406,8 +422,9 @@ const FLOATERS: { icon: LucideIcon; tone: GlossyTone; shape: GlossyShape; cls: s
   { icon: Video, tone: 'orange', shape: 'squircle', cls: 'right-[-5%] bottom-[2%]', depth: '24px', size: 70, float: 'rwl-float-b', tilt: 'rw-tilt-l' },
 ]
 
-function Hero() {
+function Hero({ onFindJobs }: { onFindJobs: () => void }) {
   const ref = useRef<HTMLElement>(null);
+  const mockRef = useRef<HTMLDivElement>(null);
   const { session } = useAuth();
 
   useEffect(() => {
@@ -431,83 +448,132 @@ function Hero() {
     };
   }, []);
 
+  // The product shot starts tilted back and flattens as you scroll into it.
+  useEffect(() => {
+    const mock = mockRef.current;
+    if (!mock) return;
+    gsap.registerPlugin(ScrollTrigger);
+    const mm = gsap.matchMedia();
+    mm.add('(prefers-reduced-motion: no-preference)', () => {
+      gsap.fromTo(
+        mock,
+        { rotationX: 16, scale: 0.94, transformPerspective: 1400, transformOrigin: '50% 0%' },
+        { rotationX: 0, scale: 1, ease: 'none', scrollTrigger: { trigger: mock, start: 'top 92%', end: 'top 28%', scrub: 0.6 } },
+      );
+    });
+    return () => mm.revert();
+  }, []);
+
   return (
     <section ref={ref} className="rwl-hero-yellow relative overflow-hidden pt-[72px] text-[#1A1714]">
       <HeroBackdrop />
-      <div className="relative mx-auto grid max-w-[1240px] items-center gap-16 px-5 pb-24 pt-14 md:px-8 lg:grid-cols-[1fr_1.08fr] lg:gap-10 lg:pb-28 lg:pt-20">
-        <div>
-          <h1 className="text-[44px] font-semibold leading-[1.02] tracking-[-0.035em] [text-wrap:balance] sm:text-[58px] lg:text-[68px]">
-            {HEADLINE.map((w, i) => (
-              <React.Fragment key={i}>
-                <span className="rwl-word">
-                  <span style={{ animationDelay: `${80 + i * 70}ms` }}>
-                    {w === 'role,' ? (
-                      <span className="relative inline-block">
+      <div className="relative mx-auto max-w-[1240px] px-5 pt-12 text-center md:px-8 lg:pt-16">
+        <a
+          href="#product"
+          onClick={onFindJobs}
+          className="rwl-enter group inline-flex min-h-[40px] items-center gap-2.5 rounded-full border border-[#1A1714]/10 bg-white/70 py-1.5 pl-1.5 pr-4 text-[14px] font-medium text-[#1A1714] shadow-[0_6px_20px_-12px_rgba(26,23,20,0.4)] backdrop-blur transition hover:bg-white active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A1714]"
+        >
+          <span className="rounded-full bg-[#1A1714] px-2.5 py-1 text-[12px] font-semibold text-[#FFD84D]">New</span>
+          Find jobs: real openings in every field
+          <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
+        </a>
+
+        <h1 className="mx-auto mt-7 max-w-[920px] text-[44px] font-semibold leading-[1.02] tracking-[-0.035em] [text-wrap:balance] sm:text-[62px] lg:text-[76px]">
+          {HEADLINE.map((w, i) => (
+            <React.Fragment key={i}>
+              <span className="rwl-word">
+                <span style={{ animationDelay: `${80 + i * 70}ms` }}>
+                  {w === 'role,' ? (
+                    <>
+                      <span className="rwl-serif relative inline-block pr-[0.06em]">
                         role
                         <svg className="rwl-underline" viewBox="0 0 200 24" preserveAspectRatio="none" aria-hidden>
                           <path d="M4 16 C 50 6, 110 4, 196 12" />
                         </svg>
                       </span>
-                    ) : (
-                      w.replace(',', '')
-                    )}
-                    {w.endsWith(',') ? ',' : ''}
-                  </span>
+                      ,
+                    </>
+                  ) : (
+                    w
+                  )}
                 </span>
-                {i < HEADLINE.length - 1 ? ' ' : ''}
-              </React.Fragment>
-            ))}
-          </h1>
-          <p className="rwl-enter mt-6 max-w-[520px] text-[18px] leading-relaxed text-[#3F3A2E] [animation-delay:120ms]">
-            Find a job or paste your own, then add your resume. Rolewise shows how well you fit each requirement, turns the gaps
-            into a prep plan, and runs mock interviews written for that exact role.
-          </p>
-          <div className="rwl-enter mt-9 flex flex-col gap-3 [animation-delay:220ms] sm:flex-row sm:items-center">
-            <CtaButton variant="ink" />
-            <a
-              href="#fit"
-              className="inline-flex min-h-[50px] items-center justify-center gap-2 rounded-full border border-[#1A1714]/40 bg-transparent px-7 text-[15px] font-medium transition hover:bg-[#1A1714]/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A1714]"
-            >
-              Try the fit score
-            </a>
-          </div>
-          <p className="rwl-enter mt-6 flex items-start gap-2 text-[14px] text-[#4A3F12] [animation-delay:300ms]">
-            <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[#1A1714]" aria-hidden />
-            {session
-              ? 'You are signed in. Pick up where you left off.'
-              : 'Free during early access. About 10 minutes to your first fit score.'}
-          </p>
-        </div>
-
-        <div className="rwl-enter relative mx-auto w-full max-w-[640px] [animation-delay:180ms]">
-          <div className="rwl-parallax relative" style={{ ['--depth' as string]: '8px' }}>
-            <div className="overflow-hidden rounded-[28px] bg-[#F2B941] shadow-[0_40px_80px_-30px_rgba(120,80,0,0.55)]">
-              <img
-                src={photo(PHOTOS.hero, 1200)}
-                alt="A candidate talking through her experience in an interview"
-                className="block aspect-[16/11] w-full object-cover"
-              />
-            </div>
-          </div>
-
-          {FLOATERS.map((f, i) => (
-            <div
-              key={i}
-              className={`rwl-parallax pointer-events-none absolute hidden sm:block ${f.cls}`}
-              style={{ ['--depth' as string]: f.depth }}
-              aria-hidden
-            >
-              <div className={`rwl-float ${f.float}`}>
-                <GlossyIcon icon={f.icon} tone={f.tone} shape={f.shape} size={f.size} className={f.tilt} />
-              </div>
-            </div>
+              </span>
+              {i < HEADLINE.length - 1 ? ' ' : ''}
+            </React.Fragment>
           ))}
-
+        </h1>
+        <p className="rwl-enter mx-auto mt-6 max-w-[600px] text-[18px] leading-relaxed text-[#3F3A2E] [animation-delay:420ms] [text-wrap:pretty]">
+          Find a job or paste your own, then add your resume. Rolewise shows how well you fit each requirement, turns the gaps
+          into a prep plan, and runs mock interviews written for that exact role.
+        </p>
+        <div className="rwl-enter mt-9 flex flex-col justify-center gap-3 [animation-delay:520ms] sm:flex-row sm:items-center">
+          <CtaButton variant="ink" />
+          <a
+            href="#fit"
+            className="inline-flex min-h-[50px] items-center justify-center gap-2 rounded-full border border-[#1A1714]/40 bg-white/30 px-7 text-[15px] font-medium transition hover:bg-white/60 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A1714]"
+          >
+            Try the fit score
+          </a>
         </div>
+        <p className="rwl-enter mt-5 flex items-center justify-center gap-2 text-[14px] text-[#4A3F12] [animation-delay:600ms]">
+          <Clock className="h-4 w-4 shrink-0 text-[#1A1714]" aria-hidden />
+          {session ? 'You are signed in. Pick up where you left off.' : 'Free during early access. About 10 minutes to your first fit score.'}
+        </p>
+      </div>
+
+      {/* Product shot with floating proof cards */}
+      <div className="rwl-enter relative mx-auto mt-14 max-w-[1120px] px-5 pb-16 [animation-delay:650ms] md:px-8 lg:mt-16 lg:pb-24">
+        <div ref={mockRef} className="relative will-change-transform">
+          <BrowserFrame src="/landing/v2-dashboard.webp" alt="Rolewise home with application stats and open roles for your target role" eager />
+        </div>
+
+        <div className="rwl-parallax pointer-events-none absolute left-0 top-[14%] hidden md:block lg:-left-6" style={{ ['--depth' as string]: '-16px' }} aria-hidden>
+          <div className="rwl-float rwl-float-b flex items-center gap-3 rounded-2xl border border-black/5 bg-white/90 p-3 pr-5 text-left shadow-[0_24px_50px_-20px_rgba(26,23,20,0.45)] backdrop-blur">
+            <span className="relative grid h-12 w-12 place-items-center rounded-full" style={{ background: 'conic-gradient(#6FA77F 0 100%, #EEE 0)' }}>
+              <span className="grid h-9 w-9 place-items-center rounded-full bg-white text-[12px] font-bold tabular-nums">100%</span>
+            </span>
+            <span>
+              <span className="block text-[15px] font-semibold">Strong fit</span>
+              <span className="block text-[13px] text-[#5E554B]">5 of 5 requirements</span>
+            </span>
+          </div>
+        </div>
+
+        <div className="rwl-parallax pointer-events-none absolute right-0 top-[38%] hidden md:block lg:-right-8" style={{ ['--depth' as string]: '20px' }} aria-hidden>
+          <div className="rwl-float flex items-center gap-3 rounded-2xl border border-[#F2D36B] bg-[#FFF6D1]/95 p-3 pr-3.5 text-left shadow-[0_24px_50px_-20px_rgba(120,80,0,0.45)] backdrop-blur">
+            <Bell className="h-5 w-5 text-[#8A5F14]" />
+            <span className="text-[14px]">
+              <b>4 new jobs</b> since your last visit
+            </span>
+            <span className="rounded-full bg-[#1A1714] px-3 py-1.5 text-[12px] font-semibold text-white">Show</span>
+          </div>
+        </div>
+
+        <div className="rwl-parallax pointer-events-none absolute bottom-[10%] left-[6%] hidden lg:block" style={{ ['--depth' as string]: '26px' }} aria-hidden>
+          <div className="rwl-float rwl-float-c flex items-center gap-3 rounded-2xl bg-[#1A1714] p-3 pr-5 text-left text-white shadow-[0_24px_50px_-20px_rgba(0,0,0,0.6)]">
+            <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#FFD84D] text-[#1A1714]">
+              <Mic className="h-5 w-5" />
+            </span>
+            <span>
+              <span className="block text-[12px] text-white/60">Mock interview · Question 1 of 5</span>
+              <span className="block text-[14px] font-semibold">Information architecture</span>
+            </span>
+          </div>
+        </div>
+
+        {FLOATERS.slice(0, 4).map((f, i) => (
+          <div key={i} className={`rwl-parallax pointer-events-none absolute hidden lg:block ${HERO_FLOATER_POS[i]}`} style={{ ['--depth' as string]: f.depth }} aria-hidden>
+            <div className={`rwl-float ${f.float}`}>
+              <GlossyIcon icon={f.icon} tone={f.tone} shape={f.shape} size={f.size * 0.85} className={f.tilt} />
+            </div>
+          </div>
+        ))}
       </div>
     </section>
   );
 }
+
+const HERO_FLOATER_POS = ['-right-6 top-[-4%]', 'left-[-3%] top-[52%]', 'right-[6%] bottom-[2%]', 'left-[30%] top-[-6%]'];
 
 /* ------------------------------------------------------------------ */
 /* Live numbers                                                        */
@@ -655,9 +721,13 @@ function ProductTabs({ active, setActive }: { active: TabId; setActive: (t: TabI
       id="product"
       className="mx-auto max-w-[1240px] scroll-mt-20 px-5 py-24 md:px-8 lg:py-28"
     >
-      <h2 data-reveal className="max-w-[720px] text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] [text-wrap:balance] sm:text-[46px]">
-        Everything for your next job move, from finding the role to your final answer
+      <Eyebrow>Product</Eyebrow>
+      <h2 data-reveal className="mt-5 max-w-[760px] text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] [text-wrap:balance] sm:text-[52px]">
+        Everything for your next <span className="rwl-serif">job move</span>
       </h2>
+      <p data-reveal className="mt-4 max-w-[560px] text-[17px] leading-relaxed text-[#5E554B]">
+        From finding the role to your final answer, in one workspace.
+      </p>
 
       <div
         data-reveal
@@ -793,10 +863,10 @@ function FitSimulator() {
     <section id="fit" className="relative scroll-mt-20 overflow-hidden bg-[#1A1714] py-24 text-white lg:py-28">
       <CursorGlow x={22} y={18} size={520} />
       <div className="relative mx-auto grid max-w-[1240px] gap-12 px-5 md:px-8 lg:grid-cols-[0.85fr_1.15fr] lg:gap-16">
-        <div className="lg:sticky lg:top-28 lg:self-start">
-          <LineIcon name="chart-increasing" size={52} tone="yellow" />
-          <h2 data-reveal className="mt-6 text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] [text-wrap:balance] sm:text-[46px]">
-            A score you can check yourself
+        <div className="relative z-10 lg:sticky lg:top-28 lg:self-start">
+          <Eyebrow dark>Fit score</Eyebrow>
+          <h2 data-reveal className="mt-5 text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] [text-wrap:balance] sm:text-[52px]">
+            A score you can <span className="rwl-serif text-[#FFD84D]">check yourself</span>
           </h2>
           <p className="mt-5 max-w-[440px] text-[17px] leading-relaxed text-white/70">
             Tap a requirement to change how well your resume backs it, and watch the score follow. This is the formula Rolewise
@@ -927,8 +997,9 @@ function Practice() {
         </div>
 
         <div>
-          <h2 data-reveal className="text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] [text-wrap:balance] sm:text-[46px]">
-            Rehearse the way you will actually answer
+          <Eyebrow>Practice</Eyebrow>
+          <h2 data-reveal className="mt-5 text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] [text-wrap:balance] sm:text-[52px]">
+            Rehearse the way you will <span className="rwl-serif">actually answer</span>
           </h2>
           <p className="mt-5 text-[17px] leading-relaxed text-[#5E554B]">
             Knowing an answer and saying it are different skills. Practise for a specific job or run quick drills, in the format that feels hardest.
@@ -985,9 +1056,12 @@ function FirstTen() {
     <section id="start" className="scroll-mt-20 bg-[#FFFFFF] py-24 lg:py-28">
       <div className="mx-auto max-w-[1240px] px-5 md:px-8">
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
-          <h2 data-reveal className="max-w-[620px] text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] [text-wrap:balance] sm:text-[46px]">
-            Your first ten minutes, so nothing trips you up
-          </h2>
+          <div>
+            <Eyebrow>Getting started</Eyebrow>
+            <h2 data-reveal className="mt-5 max-w-[640px] text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] [text-wrap:balance] sm:text-[52px]">
+              Your first <span className="rwl-serif">ten minutes</span>, so nothing trips you up
+            </h2>
+          </div>
           <p className="max-w-[420px] text-[16px] leading-relaxed text-[#5E554B]">The places people usually get stuck, answered before you get there.</p>
         </div>
         <ul className="mt-14 grid gap-5 md:grid-cols-2 lg:grid-cols-4">
@@ -1004,27 +1078,91 @@ function FirstTen() {
   );
 }
 
+const FIELDS = ['Sales', 'Engineering', 'Operations', 'Data & AI', 'Marketing', 'Customer Success', 'Finance & Legal', 'Product', 'People & HR', 'Design'];
+
 function Moments() {
-  const items = [
-    { id: PHOTOS.resume, alt: 'A recruiter reading a resume', icon: 'magnifying-glass-tilted-left', title: 'Your resume, read properly', body: 'Matched the way a recruiter reads it: one requirement at a time.', tint: 'bg-[#FFF3C2]' },
-    { id: PHOTOS.practice, alt: 'A woman practising on a video call at home', icon: 'microphone', title: 'Practice that feels real', body: 'Say it out loud until the answer sounds like you.', tint: 'bg-[#E4F1E7]' },
-    { id: PHOTOS.interview, alt: 'A candidate in an interview with a hiring manager', icon: 'trophy', title: 'Walk in ready', body: 'Know your strongest stories and the gaps you have already prepared for.', tint: 'bg-[#FBE6E1]' },
-  ];
   return (
     <section className="mx-auto max-w-[1240px] px-5 py-24 md:px-8 lg:py-28">
-      <h2 data-reveal className="max-w-[680px] text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] [text-wrap:balance] sm:text-[46px]">
-        Built for the moments that decide an interview
+      <Eyebrow>Why Rolewise</Eyebrow>
+      <h2 data-reveal className="mt-5 max-w-[720px] text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] [text-wrap:balance] sm:text-[52px]">
+        Built for the moments that <span className="rwl-serif">decide an interview</span>
       </h2>
-      <div className="mt-14 grid gap-6 md:grid-cols-3">
-        {items.map((c) => (
-          <figure key={c.title} data-reveal className={`overflow-hidden rounded-[28px] ${c.tint}`}>
-            <img src={photo(c.id, 800)} alt={c.alt} loading="lazy" className="aspect-[4/3] w-full bg-black/5 object-cover" />
-            <figcaption className="p-6">
-              <h3 className="text-[20px] font-semibold">{c.title}</h3>
-              <p className="mt-1.5 text-[15px] leading-relaxed text-[#4D453C]">{c.body}</p>
-            </figcaption>
-          </figure>
-        ))}
+
+      <div className="mt-14 grid auto-rows-[minmax(220px,auto)] gap-5 md:grid-cols-2 lg:grid-cols-4">
+        {/* Large photo tile */}
+        <figure data-reveal className="rwl-bento group relative overflow-hidden rounded-[28px] bg-[#E9E7DF] md:row-span-2 lg:col-span-2">
+          <img src={photo(PHOTOS.practice, 1100)} alt="A woman practising an interview answer on a video call at home" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#1A1714]/85 via-[#1A1714]/20 to-transparent" aria-hidden />
+          <figcaption className="absolute inset-x-0 bottom-0 p-7 text-white">
+            <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-[13px] backdrop-blur">
+              <Mic className="h-3.5 w-3.5" aria-hidden /> Text, voice or video
+            </span>
+            <h3 className="mt-3 text-[28px] font-semibold leading-tight">
+              Practice that <span className="rwl-serif">feels real</span>
+            </h3>
+            <p className="mt-1.5 max-w-[380px] text-[15px] leading-relaxed text-white/75">Say it out loud until the answer sounds like you.</p>
+          </figcaption>
+        </figure>
+
+        {/* Find jobs tile */}
+        <div data-reveal className="rwl-bento relative overflow-hidden rounded-[28px] bg-[#FFD84D] p-7 lg:col-span-2">
+          <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/35 blur-3xl" aria-hidden />
+          <span className="relative inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[#1A1714] text-[#FFD84D]">
+            <Search className="h-5 w-5" aria-hidden />
+          </span>
+          <h3 className="relative mt-5 text-[24px] font-semibold leading-tight text-[#1A1714]">
+            Real jobs in <span className="rwl-serif">every field</span>, refreshed hourly
+          </h3>
+          <ul className="relative mt-5 flex flex-wrap gap-2" aria-label="Job fields">
+            {FIELDS.map((f) => (
+              <li key={f} className="rounded-full bg-white/70 px-3 py-1.5 text-[13px] font-medium text-[#1A1714]">
+                {f}
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        {/* Resume tile */}
+        <figure data-reveal className="rwl-bento group overflow-hidden rounded-[28px] bg-[#E4F1E7]">
+          <img src={photo(PHOTOS.resume, 700)} alt="A recruiter reading a resume" loading="lazy" className="aspect-[16/10] w-full object-cover transition-transform duration-700 group-hover:scale-[1.04]" />
+          <figcaption className="p-6">
+            <h3 className="text-[19px] font-semibold">Your resume, read properly</h3>
+            <p className="mt-1 text-[14px] leading-relaxed text-[#4D453C]">One requirement at a time, like a recruiter.</p>
+          </figcaption>
+        </figure>
+
+        {/* Rowi tile */}
+        <div data-reveal className="rwl-bento relative flex flex-col justify-between overflow-hidden rounded-[28px] bg-[#1A1714] p-6 text-white">
+          <div className="pointer-events-none absolute -bottom-10 -right-10 h-40 w-40 rounded-full bg-[#FFD84D]/25 blur-3xl" aria-hidden />
+          <div className="relative">
+            <h3 className="text-[19px] font-semibold">
+              Rowi <span className="rwl-serif text-[#FFD84D]">explains</span>, never guesses
+            </h3>
+            <p className="mt-1 text-[14px] leading-relaxed text-white/65">Answers come from Rolewise&rsquo;s own help.</p>
+          </div>
+          <div className="relative mt-4 flex items-end justify-between">
+            <button
+              type="button"
+              onClick={() => openRowi()}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#FFD84D] px-4 text-[13px] font-semibold text-[#1A1714] transition hover:bg-[#FFE27A] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            >
+              Ask Rowi <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+            </button>
+            <Mascot size={84} title="Rowi, the Rolewise prep buddy" />
+          </div>
+        </div>
+
+        {/* Wide closing tile */}
+        <figure data-reveal className="rwl-bento group relative min-h-[260px] overflow-hidden rounded-[28px] bg-[#FBE6E1] md:col-span-2 lg:col-span-4">
+          <img src={photo(PHOTOS.interview, 1600)} alt="A candidate in an interview with a hiring manager" loading="lazy" className="absolute inset-0 h-full w-full object-cover object-[50%_35%] transition-transform duration-700 group-hover:scale-[1.02]" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#1A1714]/85 via-[#1A1714]/45 to-transparent" aria-hidden />
+          <figcaption className="relative flex h-full max-w-[520px] flex-col justify-center p-8 text-white sm:p-10">
+            <h3 className="text-[32px] font-semibold leading-tight">
+              Walk in <span className="rwl-serif text-[#FFD84D]">ready</span>
+            </h3>
+            <p className="mt-2 text-[16px] leading-relaxed text-white/80">Know your strongest stories and the gaps you have already prepared for.</p>
+          </figcaption>
+        </figure>
       </div>
     </section>
   );
@@ -1042,9 +1180,9 @@ function Trust() {
       <div className="rwl-grid-lines pointer-events-none absolute inset-0" aria-hidden />
       <div className="relative mx-auto grid max-w-[1240px] items-center gap-12 px-5 md:px-8 lg:grid-cols-[0.8fr_1.2fr]">
         <div>
-          <LineIcon name="shield" size={52} tone="yellow" />
-          <h2 data-reveal className="mt-6 text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] [text-wrap:balance] sm:text-[46px]">
-            Rowi, a prep buddy you can trust
+          <Eyebrow dark>Trust</Eyebrow>
+          <h2 data-reveal className="mt-5 text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] [text-wrap:balance] sm:text-[52px]">
+            Rowi, a prep buddy <span className="rwl-serif text-[#FFD84D]">you can trust</span>
           </h2>
           <p className="mt-4 max-w-[400px] text-[17px] leading-relaxed text-white/70">
             Preparation only helps if what it tells you is true. These rules are built into the product.
@@ -1073,7 +1211,10 @@ function Faq() {
   return (
     <section id="faq" className="mx-auto grid max-w-[1240px] scroll-mt-20 gap-12 px-5 py-24 md:px-8 lg:grid-cols-[0.8fr_1.2fr] lg:py-28">
       <div className="lg:sticky lg:top-28 lg:self-start">
-        <h2 data-reveal className="text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] sm:text-[46px]">Questions, answered</h2>
+        <Eyebrow>FAQ</Eyebrow>
+        <h2 data-reveal className="mt-5 text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] sm:text-[52px]">
+          Questions, <span className="rwl-serif">answered</span>
+        </h2>
         <p className="mt-4 max-w-[380px] text-[16px] leading-relaxed text-[#5E554B]">
           The things people ask most before they start. Anything else, Rowi is around.
         </p>
@@ -1246,7 +1387,7 @@ export function Landing() {
       </header>
 
       <main id="main">
-        <Hero />
+        <Hero onFindJobs={() => setTab('jobs')} />
         <LiveStats />
 
 
@@ -1265,7 +1406,7 @@ export function Landing() {
             <div className="relative grid items-center gap-10 lg:grid-cols-[1.3fr_0.7fr]">
               <div>
                 <h2 className="max-w-[620px] text-[38px] font-semibold leading-[1.04] tracking-[-0.035em] text-[#1A1714] [text-wrap:balance] sm:text-[56px]">
-                  Your next interview is for one role. Prepare for that one.
+                  Your next interview is for one role. <span className="rwl-serif">Prepare for that one.</span>
                 </h2>
                 <p className="mt-5 max-w-[460px] text-[17px] leading-relaxed text-[#4A3F12]">
                   Add the job, add your resume, and see where you stand in about ten minutes.

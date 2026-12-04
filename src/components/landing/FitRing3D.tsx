@@ -53,7 +53,7 @@ export function FitRing3D({ counts }: { counts: FitCounts }) {
     };
   }, []);
 
-  return <div ref={hostRef} className="rwl-ring pointer-events-none absolute inset-[-120px] hidden lg:block" aria-hidden />;
+  return <div ref={hostRef} className="rwl-ring pointer-events-none absolute -inset-y-[110px] -left-[60px] -right-[110px] hidden lg:block" aria-hidden />;
 }
 
 function createRing(THREE: typeof import('three'), host: HTMLDivElement, initial: FitCounts): RingApi {

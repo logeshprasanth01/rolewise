@@ -731,3 +731,9 @@ html, body {
   .rwl-swap { animation: none; }
   .rwl-progress { display: none; }
 }
+.rwl-serif { font-family: var(--font-accent), Georgia, 'Times New Roman', serif; font-style: italic; font-weight: 600; letter-spacing: -0.01em; }
+.rwl-bento { transition: transform .35s cubic-bezier(.23,1,.32,1), box-shadow .35s cubic-bezier(.23,1,.32,1); }
+@media (hover: hover) and (pointer: fine) {
+  .rwl-bento:hover { transform: translateY(-4px); box-shadow: 0 30px 60px -30px rgba(26,23,20,.45); }
+}
+@media (prefers-reduced-motion: reduce) { .rwl-bento, .rwl-bento:hover { transition: none; transform: none; } }
