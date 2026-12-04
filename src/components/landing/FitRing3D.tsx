@@ -6,7 +6,7 @@ export type FitCounts = [strong: number, related: number, evidence: number, miss
 
 /** Same colours as the fit legend: Strong match, Related experience, Needs evidence, Not shown. */
 const PALETTE = ['#6FA77F', '#D49A35', '#A3A4AA', '#D97968'];
-const POINTS = 1400;
+const POINTS = 2400;
 
 type RingApi = { setCounts: (c: FitCounts) => void; dispose: () => void };
 
@@ -100,7 +100,7 @@ function createRing(THREE: typeof import('three'), host: HTMLDivElement, initial
   const texture = new THREE.CanvasTexture(sprite);
 
   const material = new THREE.PointsMaterial({
-    size: 0.16,
+    size: 0.2,
     map: texture,
     vertexColors: true,
     transparent: true,
@@ -178,7 +178,7 @@ function createRing(THREE: typeof import('three'), host: HTMLDivElement, initial
     ring.rotation.z = Math.PI / 2 - spin;
     group.rotation.x += (-0.35 + ty * 0.28 - group.rotation.x) * Math.min(1, dt * 3);
     group.rotation.y += (tx * 0.4 - group.rotation.y) * Math.min(1, dt * 3);
-    material.size = 0.15 + Math.sin(t * 1.6) * 0.015;
+    material.size = 0.19 + Math.sin(t * 1.6) * 0.02;
 
     let moved = false;
     const k = Math.min(1, dt * 6);
