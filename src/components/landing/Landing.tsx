@@ -3,6 +3,9 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { CompanyLogo } from '@/components/jobs/CompanyLogo';
+import { GlossyIcon, type GlossyShape, type GlossyTone } from '@/components/brand/GlossyIcon';
 import {
   type LucideIcon,
   ArrowRight,
@@ -14,7 +17,6 @@ import {
   ArrowUpRight,
   CheckCircle2,
   ChevronDown,
-  Clock,
   FileText,
   Info,
   LayoutDashboard,
@@ -26,13 +28,18 @@ import {
   Search,
   Video,
   X,
+  CircleDashed,
+  HelpCircle,
+  XCircle,
+  PenLine,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { RolewiseLogo } from '@/components/brand/RolewiseLogo';
 import { Mascot } from '@/components/brand/Mascot';
-import { GlossyIcon, type GlossyShape, type GlossyTone } from '@/components/brand/GlossyIcon';
 import { CtaIllustration } from '@/components/landing/CtaIllustration';
 import { openRowi } from '@/lib/rowi-events';
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
 /* Photos: Unsplash. */
 const photo = (id: string, w: number) => `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=${w}&q=80`;
@@ -137,11 +144,11 @@ const TABS: {
 ];
 
 type Status = 'strong' | 'transferable' | 'evidence' | 'missing';
-const STATUS: Record<Status, { label: string; weight: number; color: string; chip: string }> = {
-  strong: { label: 'Strong match', weight: 1, color: '#6FA77F', chip: 'bg-[#6FA77F]/15 text-[#3F7A50]' },
-  transferable: { label: 'Related experience', weight: 0.6, color: '#D49A35', chip: 'bg-[#D49A35]/15 text-[#8A5F14]' },
-  evidence: { label: 'Needs evidence', weight: 0.3, color: '#A3A4AA', chip: 'bg-[#6B6259]/12 text-[#55575C]' },
-  missing: { label: 'Not shown', weight: 0, color: '#D97968', chip: 'bg-[#D97968]/15 text-[#A2483A]' },
+const STATUS: Record<Status, { label: string; weight: number; color: string; chip: string; icon: LucideIcon }> = {
+  strong: { label: 'Strong match', weight: 1, icon: CheckCircle2, color: '#6FA77F', chip: 'bg-[#6FA77F]/15 text-[#3F7A50]' },
+  transferable: { label: 'Related experience', weight: 0.6, icon: CircleDashed, color: '#D49A35', chip: 'bg-[#D49A35]/15 text-[#8A5F14]' },
+  evidence: { label: 'Needs evidence', weight: 0.3, icon: HelpCircle, color: '#A3A4AA', chip: 'bg-[#6B6259]/12 text-[#55575C]' },
+  missing: { label: 'Not shown', weight: 0, icon: XCircle, color: '#D97968', chip: 'bg-[#D97968]/15 text-[#A2483A]' },
 };
 const STATUS_ORDER: Status[] = ['strong', 'transferable', 'evidence', 'missing'];
 
@@ -223,7 +230,7 @@ function CtaButton({ variant = 'yellow', className = '' }: { variant?: 'yellow' 
   return (
     <Link
       href={cta.href}
-      className={`group inline-flex min-h-[50px] items-center justify-center gap-2 rounded-full px-7 text-[15px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${styles} ${className}`}
+      className={`group inline-flex min-h-[50px] items-center justify-center gap-2 rounded-full px-7 text-[15px] font-semibold transition active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${styles} ${className}`}
     >
       {cta.label}
       <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
@@ -257,14 +264,66 @@ function LineIcon({ name, size = 48, tone = 'ink' }: { name: string; size?: numb
   );
 }
 
+/** Tilts its child toward the pointer in 3D, eased so it feels weighted. Fine pointers only. */
+function Tilt({ children, max = 7 }: { children: React.ReactNode; max?: number }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    const host = el?.parentElement;
+    if (!el || !host) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    let rx = 0, ry = 0, tx = 0, ty = 0, frame = 0;
+    const tick = () => {
+      rx += (tx - rx) * 0.12;
+      ry += (ty - ry) * 0.12;
+      el.style.transform = `perspective(1200px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+      el.style.setProperty('--shine-x', `${50 + ry * 6}%`);
+      if (Math.abs(tx - rx) > 0.01 || Math.abs(ty - ry) > 0.01) frame = requestAnimationFrame(tick);
+      else frame = 0;
+    };
+    const kick = () => { if (!frame) frame = requestAnimationFrame(tick); };
+    const onMove = (e: PointerEvent) => {
+      const r = el.getBoundingClientRect();
+      ty = ((e.clientX - r.left) / r.width - 0.5) * 2 * max;
+      tx = -((e.clientY - r.top) / r.height - 0.5) * 2 * max;
+      kick();
+    };
+    const onLeave = () => { tx = 0; ty = 0; kick(); };
+    host.addEventListener('pointermove', onMove);
+    host.addEventListener('pointerleave', onLeave);
+    return () => {
+      cancelAnimationFrame(frame);
+      host.removeEventListener('pointermove', onMove);
+      host.removeEventListener('pointerleave', onLeave);
+    };
+  }, [max]);
+  return (
+    <div ref={ref} className="rwl-tilt will-change-transform">
+      {children}
+    </div>
+  );
+}
+
+/** Small pill label above a section heading. */
+function Eyebrow({ children, dark = false }: { children: React.ReactNode; dark?: boolean }) {
+  return (
+    <span
+      data-reveal
+      className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[13px] font-medium ${
+        dark ? 'border-white/15 bg-white/[0.06] text-white/75' : 'border-[#E6E0D7] bg-white text-[#5E554B]'
+      }`}
+    >
+      {children}
+    </span>
+  );
+}
+
 function BrowserFrame({ src, alt, eager = false }: { src: string; alt: string; eager?: boolean }) {
   return (
-    <div className="overflow-hidden rounded-2xl border border-black/10 bg-[#FFFFFF] shadow-[0_40px_80px_-30px_rgba(26,23,20,0.45)]">
-      <div className="flex items-center gap-1.5 border-b border-[#E6E0D7] bg-[#FFFFFF] px-4 py-2.5" aria-hidden>
-        <span className="h-2.5 w-2.5 rounded-full bg-[#D97968]" />
-        <span className="h-2.5 w-2.5 rounded-full bg-[#D49A35]" />
-        <span className="h-2.5 w-2.5 rounded-full bg-[#6FA77F]" />
-        <span className="ml-3 h-5 max-w-[240px] flex-1 rounded-full bg-[#EDECE6]" />
+    <div className="relative overflow-hidden rounded-2xl border border-black/10 bg-[#FFFFFF] shadow-[0_40px_80px_-30px_rgba(26,23,20,0.45)]">
+      <div className="flex items-center justify-center border-b border-[#E6E0D7] bg-[#FFFFFF] px-4 py-2.5" aria-hidden>
+        <span className="h-5 w-full max-w-[260px] rounded-md bg-[#EDECE6]" />
       </div>
       <img src={src} alt={alt} loading={eager ? 'eager' : 'lazy'} className="block aspect-[16/10] w-full object-cover object-top" />
     </div>
@@ -350,96 +409,503 @@ function HeroBackdrop() {
   );
 }
 
-const FLOATERS: { icon: LucideIcon; tone: GlossyTone; shape: GlossyShape; cls: string; depth: string; size: number; float: string; tilt: string }[] = [
-  { icon: FileText, tone: 'cream', shape: 'hex', cls: 'left-[-7%] top-[30%]', depth: '-18px', size: 78, float: '', tilt: 'rw-tilt-l' },
-  { icon: Target, tone: 'coral', shape: 'squircle', cls: 'right-[-4%] top-[-10%]', depth: '22px', size: 66, float: 'rwl-float-b', tilt: 'rw-tilt-r' },
-  { icon: Mic, tone: 'ink', shape: 'hex', cls: 'right-[-7%] top-[40%]', depth: '-26px', size: 72, float: 'rwl-float-c', tilt: '' },
-  { icon: ListChecks, tone: 'green', shape: 'squircle', cls: 'left-[38%] top-[-13%]', depth: '30px', size: 58, float: 'rwl-float-c', tilt: 'rw-tilt-r' },
-  { icon: MessageSquare, tone: 'ink', shape: 'hex', cls: 'left-[2%] top-[-11%]', depth: '14px', size: 52, float: 'rwl-float-b', tilt: 'rw-tilt-l' },
-  { icon: Briefcase, tone: 'green', shape: 'squircle', cls: 'left-[10%] bottom-[-10%]', depth: '-20px', size: 74, float: 'rwl-float-c', tilt: 'rw-tilt-r' },
-  { icon: Video, tone: 'orange', shape: 'squircle', cls: 'right-[-5%] bottom-[2%]', depth: '24px', size: 70, float: 'rwl-float-b', tilt: 'rw-tilt-l' },
-]
+const HEADLINE = ['Prepare', 'for', 'the', 'role,', 'not', 'just', 'the', 'interview.'];
 
-function Hero() {
-  const ref = useRef<HTMLElement>(null);
-  const { session } = useAuth();
+// Fastest-growing roles: LinkedIn Jobs on the Rise 2026 and WEF Future of Jobs 2025.
+const HERO_ROLES = [
+  'AI engineer',
+  'AI consultant',
+  'Machine learning engineer',
+  'Data engineer',
+  'FinTech engineer',
+  'Cybersecurity analyst',
+  'Site reliability engineer',
+  'Renewable energy engineer',
+  'Sales executive',
+];
+const HERO_CHIPS: { label: string; q: string }[] = [
+  { label: 'AI engineer', q: 'AI engineer' },
+  { label: 'ML engineer', q: 'Machine learning engineer' },
+  { label: 'Data engineer', q: 'Data engineer' },
+  { label: 'AI consultant', q: 'AI consultant' },
+  { label: 'Cybersecurity', q: 'Cybersecurity analyst' },
+];
 
+/**
+ * Four 3D icons framing the hero text as two mirrored pairs: a wider pair beside the
+ * headline, a narrower pair beside the search, so they follow the shape of the copy.
+ * Jobs on the left, practice on the right. Tones alternate diagonally for balance.
+ */
+const HERO_ICONS: { icon: LucideIcon; tone: GlossyTone; shape: GlossyShape; side: -1 | 1; row: 0 | 1 }[] = [
+  { icon: Briefcase, tone: 'green', shape: 'squircle', side: -1, row: 0 },
+  { icon: Mic, tone: 'ink', shape: 'squircle', side: 1, row: 0 },
+  { icon: Search, tone: 'ink', shape: 'squircle', side: -1, row: 1 },
+  { icon: Target, tone: 'green', shape: 'squircle', side: 1, row: 1 },
+];
+// Per row: vertical position, distance of the icon centre from the page centre, size, scroll drift.
+const HERO_ICON_ROWS = [
+  { top: 168, dx: 'min(472px, 44vw)', size: 68, drift: -150 },
+  { top: 404, dx: 'min(432px, 40vw)', size: 56, drift: -100 },
+];
+
+function HeroIcons() {
+  const rootRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    if (!window.matchMedia('(pointer: fine)').matches) return;
-    let frame = 0;
-    const onMove = (e: PointerEvent) => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        const r = el.getBoundingClientRect();
-        el.style.setProperty('--mx', String(((e.clientX - r.left) / r.width - 0.5) * 2));
-        el.style.setProperty('--my', String(((e.clientY - r.top) / r.height - 0.5) * 2));
+    const root = rootRef.current;
+    const hero = root?.closest('section');
+    if (!root || !hero) return;
+    gsap.registerPlugin(ScrollTrigger);
+    const mm = gsap.matchMedia();
+    mm.add('(min-width: 1024px) and (prefers-reduced-motion: no-preference)', () => {
+      // Mirrored pairs move together: up, slightly outward, turning away from the centre.
+      gsap.utils.toArray<HTMLElement>('[data-hero-icon]', root).forEach((el) => {
+        const side = Number(el.dataset.side);
+        const row = HERO_ICON_ROWS[Number(el.dataset.row)];
+        gsap.to(el, {
+          y: row.drift,
+          x: side * 36,
+          rotation: side * 10,
+          ease: 'none',
+          scrollTrigger: { trigger: hero, start: 'top top', end: 'bottom top', scrub: 0.8 },
+        });
       });
-    };
-    el.addEventListener('pointermove', onMove);
-    return () => {
-      el.removeEventListener('pointermove', onMove);
-      cancelAnimationFrame(frame);
-    };
+    });
+    return () => mm.revert();
   }, []);
 
   return (
-    <section ref={ref} className="rwl-hero-yellow relative overflow-hidden pt-[72px] text-[#1A1714]">
-      <HeroBackdrop />
-      <div className="relative mx-auto grid max-w-[1240px] items-center gap-16 px-5 pb-24 pt-14 md:px-8 lg:grid-cols-[1fr_1.08fr] lg:gap-10 lg:pb-28 lg:pt-20">
-        <div>
-          <h1 className="rwl-enter text-[44px] font-semibold leading-[1.02] tracking-[-0.035em] [text-wrap:balance] sm:text-[58px] lg:text-[68px]">
-            Prepare for the role, not just the interview.
-          </h1>
-          <p className="rwl-enter mt-6 max-w-[520px] text-[18px] leading-relaxed text-[#3F3A2E] [animation-delay:120ms]">
-            Find a job or paste your own, then add your resume. Rolewise shows how well you fit each requirement, turns the gaps
-            into a prep plan, and runs mock interviews written for that exact role.
-          </p>
-          <div className="rwl-enter mt-9 flex flex-col gap-3 [animation-delay:220ms] sm:flex-row sm:items-center">
-            <CtaButton variant="ink" />
-            <a
-              href="#fit"
-              className="inline-flex min-h-[50px] items-center justify-center gap-2 rounded-full border border-[#1A1714]/40 bg-transparent px-7 text-[15px] font-medium transition hover:bg-[#1A1714]/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A1714]"
-            >
-              Try the fit score
-            </a>
-          </div>
-          <p className="rwl-enter mt-6 flex items-start gap-2 text-[14px] text-[#4A3F12] [animation-delay:300ms]">
-            <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[#1A1714]" aria-hidden />
-            {session
-              ? 'You are signed in. Pick up where you left off.'
-              : 'Free during early access. About 10 minutes to your first fit score.'}
-          </p>
-        </div>
-
-        <div className="rwl-enter relative mx-auto w-full max-w-[640px] [animation-delay:180ms]">
-          <div className="rwl-parallax relative" style={{ ['--depth' as string]: '8px' }}>
-            <div className="overflow-hidden rounded-[28px] bg-[#F2B941] shadow-[0_40px_80px_-30px_rgba(120,80,0,0.55)]">
-              <img
-                src={photo(PHOTOS.hero, 1200)}
-                alt="A candidate talking through her experience in an interview"
-                className="block aspect-[16/11] w-full object-cover"
-              />
-            </div>
-          </div>
-
-          {FLOATERS.map((f, i) => (
-            <div
-              key={i}
-              className={`rwl-parallax pointer-events-none absolute hidden sm:block ${f.cls}`}
-              style={{ ['--depth' as string]: f.depth }}
-              aria-hidden
-            >
-              <div className={`rwl-float ${f.float}`}>
-                <GlossyIcon icon={f.icon} tone={f.tone} shape={f.shape} size={f.size} className={f.tilt} />
+    <div ref={rootRef} className="pointer-events-none absolute inset-0 z-0 hidden lg:block" aria-hidden>
+      {HERO_ICONS.map((f, i) => {
+        const row = HERO_ICON_ROWS[f.row];
+        return (
+          <div
+            key={i}
+            data-hero-icon
+            data-side={f.side}
+            data-row={f.row}
+            className="absolute"
+            style={{
+              top: row.top,
+              left: `calc(50% + ${f.side} * ${row.dx} - ${row.size / 2}px)`,
+            }}
+          >
+            <div className="rwl-icon-in" style={{ animationDelay: `${640 + f.row * 140}ms` }}>
+              <div className="rwl-float" style={{ animationDuration: '6s', animationDelay: `${f.row * -3}s` }}>
+                <GlossyIcon icon={f.icon} tone={f.tone} shape={f.shape} size={row.size} className={f.side < 0 ? 'rw-tilt-l' : 'rw-tilt-r'} />
               </div>
             </div>
-          ))}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
-        </div>
+type HeroJob = { id: string; title: string; company: string; logo: string | null; location: string; isNew?: boolean };
+
+/** Cycles role names in the search placeholder with a typing effect. */
+function useTypedPlaceholder(words: string[], paused: boolean) {
+  const [text, setText] = useState(words[0]);
+  useEffect(() => {
+    if (paused || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    let w = 0;
+    let i = words[0].length;
+    let deleting = true;
+    let id = 0;
+    const step = () => {
+      if (deleting) {
+        i -= 1;
+        if (i <= 0) {
+          deleting = false;
+          w = (w + 1) % words.length;
+        }
+      } else {
+        i += 1;
+      }
+      const current = words[w];
+      setText(current.slice(0, Math.max(0, i)));
+      let delay = deleting ? 38 : 72;
+      if (!deleting && i >= current.length) {
+        deleting = true;
+        delay = 1700;
+      }
+      id = window.setTimeout(step, delay);
+    };
+    id = window.setTimeout(step, 1700);
+    return () => window.clearTimeout(id);
+  }, [words, paused]);
+  return text;
+}
+
+function HeroSearch() {
+  const { session } = useAuth();
+  const router = useRouter();
+  const [q, setQ] = useState('');
+  const [focused, setFocused] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [state, setState] = useState<{ status: 'idle' | 'loading' | 'done' | 'error'; total?: number; companies?: number; jobs?: HeroJob[]; relaxedDomain?: string | null }>({ status: 'idle' });
+  const typed = useTypedPlaceholder(HERO_ROLES, focused || q.length > 0);
+  const query = q.trim();
+
+  useEffect(() => {
+    if (query.length < 2) {
+      const id = requestAnimationFrame(() => setState({ status: 'idle' }));
+      return () => cancelAnimationFrame(id);
+    }
+    const ctrl = new AbortController();
+    const t = window.setTimeout(() => {
+      setState((s) => ({ ...s, status: 'loading' }));
+      fetch(`/api/jobs?q=${encodeURIComponent(query)}&page=1`, { signal: ctrl.signal })
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+        .then((d: { total: number; companies: number; jobs: HeroJob[]; relaxed?: boolean; relaxedDomain?: string | null }) =>
+          setState({ status: 'done', total: d.total, companies: d.companies, jobs: (d.jobs || []).slice(0, 3), relaxedDomain: d.relaxed ? d.relaxedDomain : null }),
+        )
+        .catch((e) => {
+          if ((e as Error).name !== 'AbortError') setState({ status: 'error' });
+        });
+    }, 320);
+    return () => {
+      window.clearTimeout(t);
+      ctrl.abort();
+    };
+  }, [query]);
+
+  const target = session ? `/find-jobs?q=${encodeURIComponent(query)}` : '/auth?mode=signup';
+  const ctaLabel = session ? 'See all in Find jobs' : 'Sign up free to see all and check your fit';
+  const open = query.length >= 2 && state.status !== 'idle' && !dismissed;
+
+  // Close the results on Escape or a click outside; typing opens them again.
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (boxRef.current && !boxRef.current.contains(e.target as Node)) setDismissed(true);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setDismissed(true);
+    };
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  return (
+    <div ref={boxRef} className="relative z-20 mx-auto mt-7 w-full max-w-[640px] text-left">
+      <form
+        role="search"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (query.length >= 2) router.push(target);
+        }}
+        className="rwl-enter flex items-center gap-2 rounded-full border border-[#1A1714]/10 bg-white p-2 pl-5 shadow-[0_24px_60px_-24px_rgba(120,80,0,0.55)] transition focus-within:shadow-[0_24px_60px_-20px_rgba(120,80,0,0.7)] focus-within:ring-2 focus-within:ring-[#1A1714]/80 [animation-delay:520ms]"
+      >
+        <Search className="h-5 w-5 shrink-0 text-[#5E554B]" aria-hidden />
+        <label htmlFor="hero-q" className="sr-only">
+          Search real jobs by role, skill or company
+        </label>
+        <input
+          id="hero-q"
+          value={q}
+          onChange={(e) => {
+            setQ(e.target.value);
+            setDismissed(false);
+          }}
+          onFocus={() => {
+            setFocused(true);
+            setDismissed(false);
+          }}
+          onBlur={() => setFocused(false)}
+          autoComplete="off"
+          placeholder={focused || !typed ? 'Role, skill or company' : `Try “${typed}”`}
+          className="min-w-0 flex-1 bg-transparent py-2.5 text-[16px] text-[#1A1714] placeholder:text-[#8A8178] focus:outline-none"
+        />
+        <button
+          type="submit"
+          className="inline-flex min-h-[46px] shrink-0 items-center gap-2 rounded-full bg-[#1A1714] px-5 text-[15px] font-semibold text-white transition hover:bg-black active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D]"
+        >
+          <span className="hidden sm:inline">Search jobs</span>
+          <ArrowRight className="h-4 w-4" aria-hidden />
+        </button>
+      </form>
+
+      <div className="relative left-1/2 w-[min(760px,calc(100vw-40px))] -translate-x-1/2">
+        <ul className="rwl-enter mt-4 flex flex-wrap items-center justify-center gap-2 [animation-delay:600ms]" aria-label="Fastest-growing roles">
+        <li className="mr-1 text-[13px] font-medium text-[#4A3F12]">Hiring fastest:</li>
+        {HERO_CHIPS.map((c) => (
+          <li key={c.q}>
+            <button
+              type="button"
+              onClick={() => {
+                setQ(c.q);
+                setDismissed(false);
+              }}
+              className="min-h-[36px] rounded-full border border-[#1A1714]/10 bg-white/55 px-3.5 text-[13px] font-medium text-[#1A1714] backdrop-blur transition hover:bg-white active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A1714]"
+            >
+              {c.label}
+            </button>
+          </li>
+        ))}
+        </ul>
       </div>
+
+      <div
+        aria-live="polite"
+        className={`rwl-results absolute inset-x-0 top-[72px] z-30 overflow-hidden rounded-3xl border border-black/5 bg-white/95 text-[#1A1714] shadow-[0_40px_80px_-30px_rgba(26,23,20,0.55)] backdrop-blur ${open ? 'rwl-results-open' : ''}`}
+      >
+        {open && (
+          <div className="p-4 sm:p-5">
+            {state.status === 'loading' && (
+              <div className="space-y-3" aria-label="Searching">
+                {[0, 1, 2].map((i) => (
+                  <div key={i} className="flex items-center gap-3">
+                    <span className="h-10 w-10 animate-pulse rounded-xl bg-[#F1EEE7]" />
+                    <span className="h-4 flex-1 animate-pulse rounded bg-[#F1EEE7]" />
+                  </div>
+                ))}
+              </div>
+            )}
+            {state.status === 'error' && <p className="text-[14px] text-[#5E554B]">Couldn’t load jobs just now. Try again in a moment.</p>}
+            {state.status === 'done' && (
+              <>
+                <p className="flex flex-wrap items-center gap-x-2 text-[14px] text-[#5E554B]">
+                  {state.total ? (
+                    <>
+                      <b className="text-[#1A1714] tabular-nums">{state.total.toLocaleString('en-IN')}</b>
+                      {state.relaxedDomain ? ` open roles in ${state.relaxedDomain}` : ` open roles for “${query}”`}
+                      {state.companies ? ` at ${state.companies.toLocaleString('en-IN')} companies` : ''}
+                    </>
+                  ) : (
+                    <>No openings for “{query}” right now. Try a broader role.</>
+                  )}
+                </p>
+                {!!state.jobs?.length && (
+                  <ul className="mt-3 divide-y divide-[#EFEBE4]">
+                    {state.jobs.map((j) => (
+                      <li key={j.id} className="flex items-center gap-3 py-2.5">
+                        <CompanyLogo company={j.company} logo={j.logo} className="h-10 w-10 shrink-0 rounded-xl text-[14px]" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[15px] font-semibold">{j.title}</span>
+                          <span className="block truncate text-[13px] text-[#5E554B]">
+                            {j.company} · {j.location}
+                          </span>
+                        </span>
+                        {j.isNew && <span className="shrink-0 rounded-md bg-[#FFE58A] px-2 py-0.5 text-[11px] font-bold text-[#5C4A00]">NEW</span>}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {!!state.total && (
+                  <Link
+                    href={target}
+                    className="mt-3 flex min-h-[48px] items-center justify-center gap-2 rounded-2xl bg-[#FFD84D] px-4 text-[15px] font-semibold text-[#1A1714] transition hover:bg-[#FFE27A] active:scale-[0.98]"
+                  >
+                    {ctaLabel}
+                    <ArrowRight className="h-4 w-4" aria-hidden />
+                  </Link>
+                )}
+              </>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** The home dashboard in a glass frame; it tilts back and settles flat as you scroll. */
+function HeroShowcase() {
+  const frameRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const frame = frameRef.current;
+    if (!frame) return;
+    gsap.registerPlugin(ScrollTrigger);
+    const mm = gsap.matchMedia();
+    mm.add('(prefers-reduced-motion: no-preference)', () => {
+      gsap.fromTo(
+        frame,
+        { rotationX: 20, scale: 0.9, y: 30, transformOrigin: '50% 0%' },
+        { rotationX: 0, scale: 1, y: 0, ease: 'none', scrollTrigger: { trigger: frame, start: 'top 95%', end: 'top 25%', scrub: 0.6 } },
+      );
+    });
+    return () => mm.revert();
+  }, []);
+
+  return (
+    <div className="relative mx-auto mt-8 max-w-[1120px] px-5 [perspective:1800px] md:px-8">
+      <div aria-hidden className="pointer-events-none absolute inset-x-[10%] top-[8%] -z-0 h-[70%] rounded-full bg-white/50 blur-[90px]" />
+      <div
+        ref={frameRef}
+        className="rwl-glass-frame relative rounded-[30px] border border-white/70 bg-white/25 p-2 shadow-[0_50px_100px_-40px_rgba(80,50,0,0.65),inset_0_1px_0_rgba(255,255,255,0.8)] backdrop-blur-xl backdrop-saturate-150 sm:p-3"
+      >
+        <img
+          src="/landing/v2-dashboard.webp"
+          alt="Rolewise home dashboard with today's prep, saved roles, fit scores and new jobs"
+          width={1440}
+          height={900}
+          loading="eager"
+          fetchPriority="high"
+          className="block w-full rounded-[22px] border border-black/[0.06] bg-white"
+        />
+      </div>
+    </div>
+  );
+}
+
+function Hero({ onFindJobs }: { onFindJobs: () => void }) {
+  return (
+    <section className="rwl-hero-yellow relative overflow-hidden pt-[72px] text-[#1A1714]">
+      <HeroBackdrop />
+      <HeroIcons />
+      <div className="relative z-20 mx-auto max-w-[1240px] px-5 pt-8 text-center md:px-8 lg:pt-9">
+        <a
+          href="#product"
+          onClick={onFindJobs}
+          className="rwl-enter group inline-flex min-h-[40px] items-center gap-2.5 rounded-full border border-[#1A1714]/10 bg-white/70 py-1.5 pl-1.5 pr-4 text-[14px] font-medium text-[#1A1714] shadow-[0_6px_20px_-12px_rgba(26,23,20,0.4)] backdrop-blur transition hover:bg-white active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A1714]"
+        >
+          <span className="rounded-full bg-[#1A1714] px-2.5 py-1 text-[12px] font-semibold text-[#FFD84D]">New</span>
+          Find jobs: real openings in every field
+          <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
+        </a>
+
+        <h1 className="mx-auto mt-5 max-w-[860px] text-[40px] font-semibold leading-[1.03] tracking-[-0.035em] [text-wrap:balance] sm:text-[54px] lg:text-[64px]">
+          {HEADLINE.map((w, i) => (
+            <React.Fragment key={i}>
+              <span className="rwl-word">
+                <span style={{ animationDelay: `${80 + i * 70}ms` }}>
+                  {w === 'role,' ? (
+                    <>
+                      <span className="rwl-serif relative inline-block pr-[0.06em]">
+                        role
+                        <svg className="rwl-underline" viewBox="0 0 200 24" preserveAspectRatio="none" aria-hidden>
+                          <path d="M4 16 C 50 6, 110 4, 196 12" />
+                        </svg>
+                      </span>
+                      ,
+                    </>
+                  ) : (
+                    w
+                  )}
+                </span>
+              </span>
+              {i < HEADLINE.length - 1 ? ' ' : ''}
+            </React.Fragment>
+          ))}
+        </h1>
+        <p className="rwl-enter mx-auto mt-4 max-w-[560px] text-[17px] leading-relaxed text-[#3F3A2E] [animation-delay:420ms] [text-wrap:pretty]">
+          Search real jobs in every field, see how well you fit each requirement, and practise for that exact role.
+        </p>
+
+        <HeroSearch />
+
+      </div>
+
+      <div className="rwl-enter relative z-10 [animation-delay:700ms]">
+        <HeroShowcase />
+      </div>
+
+      <a
+        href="#product"
+        className="rwl-scroll-cue relative mx-auto mb-10 mt-10 flex w-fit flex-col items-center gap-2 text-[13px] font-medium text-[#4A3F12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A1714]"
+      >
+        See how it works
+        <span className="flex h-9 w-6 items-start justify-center rounded-full border-2 border-[#1A1714]/50 p-1" aria-hidden>
+          <span className="rwl-scroll-dot h-2 w-1 rounded-full bg-[#1A1714]" />
+        </span>
+      </a>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Live numbers                                                        */
+/* ------------------------------------------------------------------ */
+
+function LiveStats() {
+  const [jobs, setJobs] = useState<number | null>(null);
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    let alive = true;
+    fetch('/api/jobs?page=1')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { total?: number } | null) => {
+        if (alive && d && typeof d.total === 'number' && d.total > 0) setJobs(d.total);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const stats = [
+    { value: jobs ?? 2000, suffix: jobs ? '' : '+', label: 'real openings right now', live: true },
+    { value: 50, suffix: '+', label: 'company career boards, synced hourly' },
+    { value: 4, suffix: '', label: 'fit levels, each with the resume line behind it' },
+    { value: 3, suffix: '', label: 'ways to practise: text, voice and video' },
+  ];
+
+  // Count up once the strip scrolls into view.
+  useEffect(() => {
+    const root = ref.current;
+    if (!root) return;
+    const nums = Array.from(root.querySelectorAll<HTMLElement>('[data-count]'));
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const fmt = (n: number) => Math.round(n).toLocaleString('en-IN');
+    if (reduce) {
+      nums.forEach((el) => (el.textContent = fmt(Number(el.dataset.count))));
+      return;
+    }
+    const tweens: gsap.core.Tween[] = [];
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (!e.isIntersecting) return;
+        io.disconnect();
+        nums.forEach((el, i) => {
+          const obj = { v: 0 };
+          tweens.push(
+            gsap.to(obj, {
+              v: Number(el.dataset.count),
+              duration: 1.6,
+              delay: i * 0.08,
+              ease: 'power3.out',
+              onUpdate: () => {
+                el.textContent = fmt(obj.v);
+              },
+            }),
+          );
+        });
+      },
+      { threshold: 0.4 },
+    );
+    io.observe(root);
+    return () => {
+      io.disconnect();
+      tweens.forEach((t) => t.kill());
+    };
+  }, [jobs]);
+
+  return (
+    <section ref={ref} aria-label="Rolewise in numbers" className="border-b border-[#E6E0D7] bg-white">
+      <dl className="mx-auto grid max-w-[1240px] grid-cols-2 gap-y-8 px-5 py-10 md:px-8 lg:grid-cols-4 lg:py-12">
+        {stats.map((s) => (
+          <div key={s.label} data-reveal className="border-l border-[#E6E0D7] pl-5 first:border-l-0 first:pl-0 max-lg:[&:nth-child(3)]:border-l-0 max-lg:[&:nth-child(3)]:pl-0">
+            <dt className="sr-only">{s.label}</dt>
+            <dd>
+              <span className="flex items-center gap-2 text-[40px] font-semibold leading-none tracking-[-0.03em] tabular-nums sm:text-[48px]">
+                <span>
+                  <span key={s.value} data-count={s.value}>{Math.round(s.value).toLocaleString('en-IN')}</span>
+                  {s.suffix}
+                </span>
+              </span>
+              <span className="mt-2 block max-w-[220px] text-[14px] leading-snug text-[#5E554B]" aria-hidden>
+                {s.label}
+              </span>
+            </dd>
+          </div>
+        ))}
+      </dl>
     </section>
   );
 }
@@ -448,25 +914,68 @@ function Hero() {
 /* Product tabs                                                        */
 /* ------------------------------------------------------------------ */
 
+const TAB_MS = 6500;
+
 function ProductTabs({ active, setActive }: { active: TabId; setActive: (t: TabId) => void }) {
   const tab = TABS.find((t) => t.id === active) ?? TABS[0];
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const sectionRef = useRef<HTMLElement>(null);
+  // Tabs play through on their own until someone picks one; hover, focus or scrolling away pauses them.
+  const [auto, setAuto] = useState(true);
+  const [hold, setHold] = useState(false);
+  const [inView, setInView] = useState(false);
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const id = requestAnimationFrame(() => setAuto(false));
+      return () => cancelAnimationFrame(id);
+    }
+    const io = new IntersectionObserver(([e]) => setInView(e.isIntersecting), { threshold: 0.35 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  const playing = auto && inView && !hold;
+  const advance = () => {
+    const i = TABS.findIndex((t) => t.id === active);
+    setActive(TABS[(i + 1) % TABS.length].id);
+  };
+  const pick = (id: TabId) => {
+    setAuto(false);
+    setActive(id);
+  };
 
   const onKey = (e: React.KeyboardEvent, i: number) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
     e.preventDefault();
     const next = (i + (e.key === 'ArrowRight' ? 1 : -1) + TABS.length) % TABS.length;
-    setActive(TABS[next].id);
+    pick(TABS[next].id);
     tabRefs.current[next]?.focus();
   };
 
   return (
-    <section id="product" className="mx-auto max-w-[1240px] scroll-mt-20 px-5 py-24 md:px-8 lg:py-28">
-      <h2 className="max-w-[720px] text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] [text-wrap:balance] sm:text-[46px]">
-        Everything for your next job move, from finding the role to your final answer
+    <section
+      ref={sectionRef}
+      id="product"
+      className="mx-auto max-w-[1240px] scroll-mt-20 px-5 py-24 md:px-8 lg:py-28"
+    >
+      <Eyebrow>Product</Eyebrow>
+      <h2 data-reveal className="mt-5 max-w-[760px] text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] [text-wrap:balance] sm:text-[52px]">
+        Everything for your next <span className="rwl-serif">job move</span>
       </h2>
+      <p data-reveal className="mt-4 max-w-[560px] text-[17px] leading-relaxed text-[#5E554B]">
+        From finding the role to your final answer, in one workspace.
+      </p>
 
-      <div role="tablist" aria-label="Rolewise features" className="mt-10 flex gap-2 overflow-x-auto pb-2 [scrollbar-width:none]">
+      <div
+        data-reveal
+        role="tablist"
+        aria-label="Rolewise features"
+        onPointerEnter={() => setHold(true)}
+        onPointerLeave={() => setHold(false)}
+        onFocusCapture={() => setHold(true)}
+        onBlurCapture={() => setHold(false)}
+        className="mt-10 flex gap-2 overflow-x-auto pb-2 [scrollbar-width:none]">
         {TABS.map((t, i) => {
           const on = t.id === active;
           return (
@@ -480,14 +989,23 @@ function ProductTabs({ active, setActive }: { active: TabId; setActive: (t: TabI
               aria-selected={on}
               aria-controls={`panel-${t.id}`}
               tabIndex={on ? 0 : -1}
-              onClick={() => setActive(t.id)}
+              onClick={() => pick(t.id)}
               onKeyDown={(e) => onKey(e, i)}
-              className={`flex min-h-[48px] shrink-0 items-center gap-2.5 rounded-full border px-4 pr-5 text-[15px] font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A1714] focus-visible:ring-offset-2 ${
+              className={`relative flex min-h-[48px] shrink-0 items-center gap-2.5 overflow-hidden rounded-full border px-4 pr-5 text-[15px] font-medium transition active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A1714] focus-visible:ring-offset-2 ${
                 on ? 'border-[#1A1714] bg-[#1A1714] text-white' : 'border-[#E6E0D7] bg-[#FFFFFF] text-[#3B342D] hover:border-[#1A1714]/40'
               }`}
             >
               <LineIcon name={t.icon} tone="bare" />
               {t.label}
+              {on && auto && (
+                <span
+                  key={t.id}
+                  className="rwl-progress"
+                  style={{ animationDuration: `${TAB_MS}ms`, animationPlayState: playing ? 'running' : 'paused' }}
+                  onAnimationEnd={advance}
+                  aria-hidden
+                />
+              )}
             </button>
           );
         })}
@@ -498,7 +1016,7 @@ function ProductTabs({ active, setActive }: { active: TabId; setActive: (t: TabI
         role="tabpanel"
         id={`panel-${tab.id}`}
         aria-labelledby={`tab-${tab.id}`}
-        className={`rwl-fade mt-6 grid items-center gap-10 overflow-hidden rounded-[32px] bg-gradient-to-br ${tab.tint} p-6 sm:p-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-14 lg:p-14`}
+        className={`rwl-swap mt-6 grid items-center gap-10 overflow-hidden rounded-[32px] bg-gradient-to-br ${tab.tint} p-6 sm:p-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-14 lg:p-14`}
       >
         <div>
           <LineIcon name={tab.icon} size={52} />
@@ -515,7 +1033,15 @@ function ProductTabs({ active, setActive }: { active: TabId; setActive: (t: TabI
             ))}
           </ul>
         </div>
-        <BrowserFrame src={tab.image} alt={tab.alt} />
+        <Tilt>
+          <BrowserFrame src={tab.image} alt={tab.alt} />
+        </Tilt>
+      </div>
+      {/* Preload the other screens so switching tabs never flashes. */}
+      <div className="hidden" aria-hidden>
+        {TABS.filter((t) => t.id !== tab.id).map((t) => (
+          <img key={t.id} src={t.image} alt="" loading="lazy" />
+        ))}
       </div>
     </section>
   );
@@ -560,6 +1086,13 @@ function bandFor(score: number) {
   return { label: 'Stretch role', cls: 'bg-[#D97968]/15 text-[#A2483A]' };
 }
 
+const GLOW: Record<string, string> = {
+  'Strong fit': '#6FA77F',
+  'Good fit': '#FFD84D',
+  'Partial fit': '#D49A35',
+  'Stretch role': '#D97968',
+};
+
 function FitSimulator() {
   const [reqs, setReqs] = useState(SAMPLE_REQS);
   const score = useMemo(() => Math.round((reqs.reduce((s, r) => s + STATUS[r.status].weight, 0) / reqs.length) * 100), [reqs]);
@@ -573,12 +1106,13 @@ function FitSimulator() {
 
   return (
     <section id="fit" className="relative scroll-mt-20 overflow-hidden bg-[#1A1714] py-24 text-white lg:py-28">
+      <div className="rwl-dots pointer-events-none absolute inset-0" aria-hidden />
       <CursorGlow x={22} y={18} size={520} />
       <div className="relative mx-auto grid max-w-[1240px] gap-12 px-5 md:px-8 lg:grid-cols-[0.85fr_1.15fr] lg:gap-16">
-        <div className="lg:sticky lg:top-28 lg:self-start">
-          <LineIcon name="chart-increasing" size={52} tone="yellow" />
-          <h2 className="mt-6 text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] [text-wrap:balance] sm:text-[46px]">
-            A score you can check yourself
+        <div className="relative z-10 lg:sticky lg:top-28 lg:self-start">
+          <Eyebrow dark>Fit score</Eyebrow>
+          <h2 data-reveal className="mt-5 text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] [text-wrap:balance] sm:text-[52px]">
+            A score you can <span className="rwl-serif text-[#FFD84D]">check yourself</span>
           </h2>
           <p className="mt-5 max-w-[440px] text-[17px] leading-relaxed text-white/70">
             Tap a requirement to change how well your resume backs it, and watch the score follow. This is the formula Rolewise
@@ -587,7 +1121,7 @@ function FitSimulator() {
           <dl className="mt-8 grid max-w-[480px] grid-cols-1 gap-3 min-[420px]:grid-cols-2">
             {STATUS_ORDER.map((s) => (
               <div key={s} className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3">
-                <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: STATUS[s].color }} aria-hidden />
+                {React.createElement(STATUS[s].icon, { className: 'h-[18px] w-[18px] shrink-0', style: { color: STATUS[s].color }, strokeWidth: 2.25, 'aria-hidden': true })}
                 <dt className="whitespace-nowrap text-[14px] text-white/80">{STATUS[s].label}</dt>
                 <dd className="ml-auto text-[14px] font-semibold tabular-nums">{Math.round(STATUS[s].weight * 100)}%</dd>
               </div>
@@ -595,7 +1129,14 @@ function FitSimulator() {
           </dl>
         </div>
 
-        <div className="rounded-[28px] bg-[#FFFFFF] p-6 text-[#1A1714] shadow-[0_40px_80px_-30px_rgba(0,0,0,0.6)] sm:p-8">
+        <div className="relative">
+        {/* Soft glow behind the card; its colour follows the fit band. */}
+        <div
+          className="rwl-fit-glow pointer-events-none absolute -inset-10 rounded-[48px]"
+          style={{ backgroundColor: GLOW[band.label] ?? '#FFD84D' }}
+          aria-hidden
+        />
+        <div className="rwl-beam relative z-10 rounded-[28px] bg-[#FFFFFF] p-6 text-[#1A1714] shadow-[0_40px_80px_-30px_rgba(0,0,0,0.6)] sm:p-8">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <p className="text-[14px] font-medium text-[#5E554B]">Sample role: Business Analyst</p>
@@ -633,7 +1174,7 @@ function FitSimulator() {
                   aria-label={`${r.text}: ${STATUS[r.status].label}. Activate to change.`}
                   className="flex min-h-[56px] w-full items-center gap-3 rounded-2xl border border-[#E6E0D7] bg-white px-4 py-3 text-left transition hover:border-[#1A1714]/30 hover:shadow-[0_8px_20px_-12px_rgba(26,23,20,0.3)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A1714]"
                 >
-                  <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: STATUS[r.status].color }} aria-hidden />
+                  {React.createElement(STATUS[r.status].icon, { className: 'h-5 w-5 shrink-0', style: { color: STATUS[r.status].color }, strokeWidth: 2.25, 'aria-hidden': true })}
                   <span className="flex-1 text-[15px] font-medium">{r.text}</span>
                   <span className={`shrink-0 rounded-full px-2.5 py-1 text-[12px] font-semibold ${STATUS[r.status].chip}`}>
                     {STATUS[r.status].label}
@@ -651,6 +1192,7 @@ function FitSimulator() {
                 : `Your prep plan would start with: ${gaps.map((g) => g.text.toLowerCase()).join('; ')}.`}
             </p>
           </div>
+        </div>
         </div>
       </div>
     </section>
@@ -694,9 +1236,8 @@ function Practice() {
             className="aspect-[4/3] w-full rounded-[28px] bg-[#E9E7DF] object-cover"
           />
           <div className="absolute bottom-5 left-5 right-5 flex items-center gap-3 rounded-2xl border border-white/20 bg-[#1A1714]/85 px-4 py-3 text-white backdrop-blur sm:right-auto">
-            <span className="relative flex h-3 w-3" aria-hidden>
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#D97968] opacity-60 motion-reduce:hidden" />
-              <span className="relative inline-flex h-3 w-3 rounded-full bg-[#D97968]" />
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#D97968]" aria-hidden>
+              {mode === 'text' ? <PenLine className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
             </span>
             <p className="text-[14px]">
               {mode === 'text' ? 'Drafting' : 'Recording'}:{' '}
@@ -706,8 +1247,9 @@ function Practice() {
         </div>
 
         <div>
-          <h2 className="text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] [text-wrap:balance] sm:text-[46px]">
-            Rehearse the way you will actually answer
+          <Eyebrow>Practice</Eyebrow>
+          <h2 data-reveal className="mt-5 text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] [text-wrap:balance] sm:text-[52px]">
+            Rehearse the way you will <span className="rwl-serif">actually answer</span>
           </h2>
           <p className="mt-5 text-[17px] leading-relaxed text-[#5E554B]">
             Knowing an answer and saying it are different skills. Practise for a specific job or run quick drills, in the format that feels hardest.
@@ -764,14 +1306,17 @@ function FirstTen() {
     <section id="start" className="scroll-mt-20 bg-[#FFFFFF] py-24 lg:py-28">
       <div className="mx-auto max-w-[1240px] px-5 md:px-8">
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
-          <h2 className="max-w-[620px] text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] [text-wrap:balance] sm:text-[46px]">
-            Your first ten minutes, so nothing trips you up
-          </h2>
+          <div>
+            <Eyebrow>Getting started</Eyebrow>
+            <h2 data-reveal className="mt-5 max-w-[640px] text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] [text-wrap:balance] sm:text-[52px]">
+              Your first <span className="rwl-serif">ten minutes</span>, so nothing trips you up
+            </h2>
+          </div>
           <p className="max-w-[420px] text-[16px] leading-relaxed text-[#5E554B]">The places people usually get stuck, answered before you get there.</p>
         </div>
         <ul className="mt-14 grid gap-5 md:grid-cols-2 lg:grid-cols-4">
           {FIRST_TEN.map((s) => (
-            <li key={s.title} className="flex flex-col rounded-[24px] border border-[#E6E0D7] bg-white p-6">
+            <li key={s.title} data-reveal className="flex flex-col rounded-[24px] border border-[#E6E0D7] bg-white p-6">
               <LineIcon name={s.icon} size={48} />
               <h3 className="mt-5 text-[19px] font-semibold leading-snug">{s.title}</h3>
               <p className="mt-2 text-[15px] leading-relaxed text-[#5E554B]">{s.body}</p>
@@ -783,27 +1328,91 @@ function FirstTen() {
   );
 }
 
+const FIELDS = ['Sales', 'Engineering', 'Operations', 'Data & AI', 'Marketing', 'Customer Success', 'Finance & Legal', 'Product', 'People & HR', 'Design'];
+
 function Moments() {
-  const items = [
-    { id: PHOTOS.resume, alt: 'A recruiter reading a resume', icon: 'magnifying-glass-tilted-left', title: 'Your resume, read properly', body: 'Matched the way a recruiter reads it: one requirement at a time.', tint: 'bg-[#FFF3C2]' },
-    { id: PHOTOS.practice, alt: 'A woman practising on a video call at home', icon: 'microphone', title: 'Practice that feels real', body: 'Say it out loud until the answer sounds like you.', tint: 'bg-[#E4F1E7]' },
-    { id: PHOTOS.interview, alt: 'A candidate in an interview with a hiring manager', icon: 'trophy', title: 'Walk in ready', body: 'Know your strongest stories and the gaps you have already prepared for.', tint: 'bg-[#FBE6E1]' },
-  ];
   return (
     <section className="mx-auto max-w-[1240px] px-5 py-24 md:px-8 lg:py-28">
-      <h2 className="max-w-[680px] text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] [text-wrap:balance] sm:text-[46px]">
-        Built for the moments that decide an interview
+      <Eyebrow>Why Rolewise</Eyebrow>
+      <h2 data-reveal className="mt-5 max-w-[720px] text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] [text-wrap:balance] sm:text-[52px]">
+        Built for the moments that <span className="rwl-serif">decide an interview</span>
       </h2>
-      <div className="mt-14 grid gap-6 md:grid-cols-3">
-        {items.map((c) => (
-          <figure key={c.title} className={`overflow-hidden rounded-[28px] ${c.tint}`}>
-            <img src={photo(c.id, 800)} alt={c.alt} loading="lazy" className="aspect-[4/3] w-full bg-black/5 object-cover" />
-            <figcaption className="p-6">
-              <h3 className="text-[20px] font-semibold">{c.title}</h3>
-              <p className="mt-1.5 text-[15px] leading-relaxed text-[#4D453C]">{c.body}</p>
-            </figcaption>
-          </figure>
-        ))}
+
+      <div className="mt-14 grid auto-rows-[minmax(220px,auto)] gap-5 md:grid-cols-2 lg:grid-cols-4">
+        {/* Large photo tile */}
+        <figure data-reveal className="rwl-bento group relative overflow-hidden rounded-[28px] bg-[#E9E7DF] md:row-span-2 lg:col-span-2">
+          <img src={photo(PHOTOS.practice, 1100)} alt="A woman practising an interview answer on a video call at home" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#1A1714]/85 via-[#1A1714]/20 to-transparent" aria-hidden />
+          <figcaption className="absolute inset-x-0 bottom-0 p-7 text-white">
+            <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-[13px] backdrop-blur">
+              <Mic className="h-3.5 w-3.5" aria-hidden /> Text, voice or video
+            </span>
+            <h3 className="mt-3 text-[28px] font-semibold leading-tight">
+              Practice that <span className="rwl-serif">feels real</span>
+            </h3>
+            <p className="mt-1.5 max-w-[380px] text-[15px] leading-relaxed text-white/75">Say it out loud until the answer sounds like you.</p>
+          </figcaption>
+        </figure>
+
+        {/* Find jobs tile */}
+        <div data-reveal className="rwl-bento relative overflow-hidden rounded-[28px] bg-[#FFD84D] p-7 lg:col-span-2">
+          <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/35 blur-3xl" aria-hidden />
+          <span className="relative inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[#1A1714] text-[#FFD84D]">
+            <Search className="h-5 w-5" aria-hidden />
+          </span>
+          <h3 className="relative mt-5 text-[24px] font-semibold leading-tight text-[#1A1714]">
+            Real jobs in <span className="rwl-serif">every field</span>, refreshed hourly
+          </h3>
+          <ul className="relative mt-5 flex flex-wrap gap-2" aria-label="Job fields">
+            {FIELDS.map((f) => (
+              <li key={f} className="rounded-full bg-white/70 px-3 py-1.5 text-[13px] font-medium text-[#1A1714]">
+                {f}
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        {/* Resume tile */}
+        <figure data-reveal className="rwl-bento group overflow-hidden rounded-[28px] bg-[#E4F1E7]">
+          <img src={photo(PHOTOS.resume, 700)} alt="A recruiter reading a resume" loading="lazy" className="aspect-[16/10] w-full object-cover transition-transform duration-700 group-hover:scale-[1.04]" />
+          <figcaption className="p-6">
+            <h3 className="text-[19px] font-semibold">Your resume, read properly</h3>
+            <p className="mt-1 text-[14px] leading-relaxed text-[#4D453C]">One requirement at a time, like a recruiter.</p>
+          </figcaption>
+        </figure>
+
+        {/* Rowi tile */}
+        <div data-reveal className="rwl-bento relative flex flex-col justify-between overflow-hidden rounded-[28px] bg-[#1A1714] p-6 text-white">
+          <div className="pointer-events-none absolute -bottom-10 -right-10 h-40 w-40 rounded-full bg-[#FFD84D]/25 blur-3xl" aria-hidden />
+          <div className="relative">
+            <h3 className="text-[19px] font-semibold">
+              Rowi <span className="rwl-serif text-[#FFD84D]">explains</span>, never guesses
+            </h3>
+            <p className="mt-1 text-[14px] leading-relaxed text-white/65">Answers come from Rolewise&rsquo;s own help.</p>
+          </div>
+          <div className="relative mt-4 flex items-end justify-between">
+            <button
+              type="button"
+              onClick={() => openRowi()}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#FFD84D] px-4 text-[13px] font-semibold text-[#1A1714] transition hover:bg-[#FFE27A] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            >
+              Ask Rowi <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+            </button>
+            <Mascot size={84} title="Rowi, the Rolewise prep buddy" />
+          </div>
+        </div>
+
+        {/* Wide closing tile */}
+        <figure data-reveal className="rwl-bento group relative min-h-[260px] overflow-hidden rounded-[28px] bg-[#FBE6E1] md:col-span-2 lg:col-span-4">
+          <img src={photo(PHOTOS.interview, 1600)} alt="A candidate in an interview with a hiring manager" loading="lazy" className="absolute inset-0 h-full w-full object-cover object-[50%_35%] transition-transform duration-700 group-hover:scale-[1.02]" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#1A1714]/85 via-[#1A1714]/45 to-transparent" aria-hidden />
+          <figcaption className="relative flex h-full max-w-[520px] flex-col justify-center p-8 text-white sm:p-10">
+            <h3 className="text-[32px] font-semibold leading-tight">
+              Walk in <span className="rwl-serif text-[#FFD84D]">ready</span>
+            </h3>
+            <p className="mt-2 text-[16px] leading-relaxed text-white/80">Know your strongest stories and the gaps you have already prepared for.</p>
+          </figcaption>
+        </figure>
       </div>
     </section>
   );
@@ -821,9 +1430,9 @@ function Trust() {
       <div className="rwl-grid-lines pointer-events-none absolute inset-0" aria-hidden />
       <div className="relative mx-auto grid max-w-[1240px] items-center gap-12 px-5 md:px-8 lg:grid-cols-[0.8fr_1.2fr]">
         <div>
-          <LineIcon name="shield" size={52} tone="yellow" />
-          <h2 className="mt-6 text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] [text-wrap:balance] sm:text-[46px]">
-            Rowi, a prep buddy you can trust
+          <Eyebrow dark>Trust</Eyebrow>
+          <h2 data-reveal className="mt-5 text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] [text-wrap:balance] sm:text-[52px]">
+            Rowi, a prep buddy <span className="rwl-serif text-[#FFD84D]">you can trust</span>
           </h2>
           <p className="mt-4 max-w-[400px] text-[17px] leading-relaxed text-white/70">
             Preparation only helps if what it tells you is true. These rules are built into the product.
@@ -831,7 +1440,7 @@ function Trust() {
         </div>
         <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-1">
           {items.map((p) => (
-            <div key={p.title} className="flex gap-4 rounded-3xl border border-white/15 bg-white/[0.07] p-6 backdrop-blur-sm">
+            <div key={p.title} data-reveal className="flex gap-4 rounded-3xl border border-white/15 bg-white/[0.07] p-6 backdrop-blur-sm">
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#FFD84D] text-[#1A1714]">
                 <p.icon className="h-5 w-5" aria-hidden />
               </span>
@@ -852,7 +1461,10 @@ function Faq() {
   return (
     <section id="faq" className="mx-auto grid max-w-[1240px] scroll-mt-20 gap-12 px-5 py-24 md:px-8 lg:grid-cols-[0.8fr_1.2fr] lg:py-28">
       <div className="lg:sticky lg:top-28 lg:self-start">
-        <h2 className="text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] sm:text-[46px]">Questions, answered</h2>
+        <Eyebrow>FAQ</Eyebrow>
+        <h2 data-reveal className="mt-5 text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] sm:text-[52px]">
+          Questions, <span className="rwl-serif">answered</span>
+        </h2>
         <p className="mt-4 max-w-[380px] text-[16px] leading-relaxed text-[#5E554B]">
           The things people ask most before they start. Anything else, Rowi is around.
         </p>
@@ -925,6 +1537,23 @@ export function Landing() {
   const [scrolled, setScrolled] = useState(false);
   const [tab, setTab] = useState<TabId>('jobs');
   const { session } = useAuth();
+
+  // Scroll reveals: content rises into place as it enters the viewport.
+  useEffect(() => {
+    gsap.registerPlugin(ScrollTrigger);
+    const mm = gsap.matchMedia();
+    mm.add('(prefers-reduced-motion: no-preference)', () => {
+      const els = gsap.utils.toArray<HTMLElement>('.rwl [data-reveal]');
+      gsap.set(els, { autoAlpha: 0, y: 28 });
+      ScrollTrigger.batch(els, {
+        start: 'top 90%',
+        once: true,
+        onEnter: (batch) =>
+          gsap.to(batch, { autoAlpha: 1, y: 0, duration: 0.8, ease: 'power3.out', stagger: 0.07, overwrite: true, clearProps: 'transform' }),
+      });
+    });
+    return () => mm.revert();
+  }, []);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
@@ -1008,7 +1637,8 @@ export function Landing() {
       </header>
 
       <main id="main">
-        <Hero />
+        <Hero onFindJobs={() => setTab('jobs')} />
+        <LiveStats />
 
 
 
@@ -1021,12 +1651,12 @@ export function Landing() {
         <Faq />
 
         <section className="px-5 pb-12 md:px-8">
-          <div className="rwl-cta-bg relative mx-auto max-w-[1240px] overflow-hidden rounded-[36px] px-8 py-14 sm:px-14 lg:px-20 lg:py-20">
+          <div data-reveal className="rwl-cta-bg relative mx-auto max-w-[1240px] overflow-hidden rounded-[36px] px-8 py-14 sm:px-14 lg:px-20 lg:py-20">
             <div className="pointer-events-none absolute -right-10 -top-10 h-72 w-72 rounded-full bg-white/30 blur-3xl" aria-hidden />
             <div className="relative grid items-center gap-10 lg:grid-cols-[1.3fr_0.7fr]">
               <div>
                 <h2 className="max-w-[620px] text-[38px] font-semibold leading-[1.04] tracking-[-0.035em] text-[#1A1714] [text-wrap:balance] sm:text-[56px]">
-                  Your next interview is for one role. Prepare for that one.
+                  Your next interview is for one role. <span className="rwl-serif">Prepare for that one.</span>
                 </h2>
                 <p className="mt-5 max-w-[460px] text-[17px] leading-relaxed text-[#4A3F12]">
                   Add the job, add your resume, and see where you stand in about ten minutes.

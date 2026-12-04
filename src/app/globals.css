@@ -711,3 +711,65 @@ html, body {
 .rw-jd li + li { margin-top: 0.45em; }
 .rw-jd a { color: #1A1714; text-decoration: underline; text-underline-offset: 2px; }
 .rw-jd blockquote { border-left: 3px solid #E6E0D7; padding-left: 1em; color: #574F46; }
+
+/* Landing motion: headline word rise, underline draw, tab progress, screen swap */
+.rwl-word { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: 0.08em; margin-bottom: -0.08em; }
+.rwl-word > span { display: inline-block; transform: translateY(105%); animation: rwl-word-up .9s cubic-bezier(.23,1,.32,1) forwards; }
+@keyframes rwl-word-up { to { transform: translateY(0); } }
+.rwl-underline { position: absolute; left: -2%; bottom: -0.12em; width: 104%; height: 0.32em; overflow: visible; }
+.rwl-underline path { fill: none; stroke: #1A1714; stroke-width: 5; stroke-linecap: round; stroke-dasharray: 220; stroke-dashoffset: 220; animation: rwl-draw .8s cubic-bezier(.77,0,.175,1) .85s forwards; }
+@keyframes rwl-draw { to { stroke-dashoffset: 0; } }
+.rwl-progress { position: absolute; left: 14px; right: 14px; bottom: 6px; height: 2px; border-radius: 2px; background: #FFD84D; transform: scaleX(0); transform-origin: left; animation-name: rwl-progress; animation-timing-function: linear; animation-fill-mode: forwards; }
+@keyframes rwl-progress { to { transform: scaleX(1); } }
+.rwl-swap { animation: rwl-swap .55s cubic-bezier(.23,1,.32,1); }
+@keyframes rwl-swap { from { opacity: 0; transform: translateY(10px) scale(.985); filter: blur(6px); } to { opacity: 1; transform: none; filter: blur(0); } }
+.rwl-tilt { transform-style: preserve-3d; }
+@media (prefers-reduced-motion: reduce) {
+  .rwl-word > span { animation: none; transform: none; }
+  .rwl-underline path { animation: none; stroke-dashoffset: 0; }
+  .rwl-swap { animation: none; }
+  .rwl-progress { display: none; }
+}
+.rwl-serif { font-family: var(--font-accent), Georgia, 'Times New Roman', serif; font-style: italic; font-weight: 600; letter-spacing: -0.01em; }
+.rwl-bento { transition: transform .35s cubic-bezier(.23,1,.32,1), box-shadow .35s cubic-bezier(.23,1,.32,1); }
+@media (hover: hover) and (pointer: fine) {
+  .rwl-bento:hover { transform: translateY(-4px); box-shadow: 0 30px 60px -30px rgba(26,23,20,.45); }
+}
+@media (prefers-reduced-motion: reduce) { .rwl-bento, .rwl-bento:hover { transition: none; transform: none; } }
+
+/* Fit score: border light beam, band-coloured glow, faint dot grid */
+@property --rwl-beam { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
+.rwl-beam::before {
+  content: ''; position: absolute; inset: -1.5px; border-radius: inherit; padding: 1.5px; pointer-events: none;
+  background: conic-gradient(from var(--rwl-beam), transparent 0deg, transparent 250deg, rgba(255,216,77,.0) 260deg, #FFD84D 320deg, #FFF6D1 340deg, transparent 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: rwl-beam-spin 7s linear infinite;
+}
+.rwl-beam::after {
+  content: ''; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; z-index: -1;
+  background: conic-gradient(from var(--rwl-beam), transparent 0deg, transparent 280deg, rgba(255,216,77,.55) 330deg, transparent 360deg);
+  filter: blur(14px); animation: rwl-beam-spin 7s linear infinite;
+}
+@keyframes rwl-beam-spin { to { --rwl-beam: 360deg; } }
+.rwl-fit-glow { filter: blur(70px); opacity: .28; transition: background-color .8s cubic-bezier(.23,1,.32,1); }
+.rwl-dots {
+  background-image: radial-gradient(rgba(255,255,255,.09) 1px, transparent 1.2px);
+  background-size: 22px 22px;
+  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 70% 45%, #000 20%, transparent 75%);
+  mask-image: radial-gradient(ellipse 70% 60% at 70% 45%, #000 20%, transparent 75%);
+}
+@media (prefers-reduced-motion: reduce) { .rwl-beam::before, .rwl-beam::after { animation: none; } .rwl-fit-glow { transition: none; } }
+
+/* Hero: search results panel, 3D card arc, scroll cue */
+.rwl-results { opacity: 0; transform: translateY(-6px) scale(.98); transform-origin: top center; pointer-events: none; transition: opacity .2s cubic-bezier(.23,1,.32,1), transform .2s cubic-bezier(.23,1,.32,1); }
+.rwl-results-open { opacity: 1; transform: none; pointer-events: auto; }
+.rwl-glass-frame { transform-style: preserve-3d; will-change: transform; }
+.rwl-scroll-dot { animation: rwl-scroll 1.8s cubic-bezier(.77,0,.175,1) infinite; }
+@keyframes rwl-scroll { 0% { transform: translateY(0); opacity: 1; } 70% { transform: translateY(12px); opacity: 0; } 100% { transform: translateY(0); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .rwl-scroll-dot { animation: none; } .rwl-results { transition: none; } }
+
+/* Hero icons: one staggered entrance after the headline */
+.rwl-icon-in { opacity: 0; animation: rwl-icon-in .7s cubic-bezier(.23,1,.32,1) both; }
+@keyframes rwl-icon-in { from { opacity: 0; transform: translateY(14px) scale(.85); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .rwl-icon-in { animation: none; opacity: 1; } }

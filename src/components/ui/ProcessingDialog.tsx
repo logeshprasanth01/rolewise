@@ -90,7 +90,7 @@ function ProcessingPanel({
               return (
                 <div key={row} className="flex items-center gap-[7px]">
                   <span
-                    className={`h-[8px] w-[8px] rounded-full transition-all duration-500 ${
+                    className={`h-[8px] w-[8px] rounded-[2px] transition-all duration-500 ${
                       lit ? 'bg-white' : 'bg-white/45'
                     }`}
                   />
@@ -156,7 +156,11 @@ function ProcessingPanel({
                       <span className="relative h-3 w-3 rounded-full bg-[#1A1714] ring-[3px] ring-[#FFD84D]" />
                     </>
                   )}
-                  {state === 'todo' && <span className="h-2 w-2 rounded-full bg-[#DCD9CC]" />}
+                  {state === 'todo' && (
+                    <span className="flex h-[18px] w-[18px] items-center justify-center rounded-full border-[1.5px] border-[#DCD9CC] text-[10px] font-semibold tabular-nums text-[#9A9086]">
+                      {i + 1}
+                    </span>
+                  )}
                 </span>
                 <span
                   className={`transition-colors duration-300 ${

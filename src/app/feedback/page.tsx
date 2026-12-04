@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Mic, ChevronDown, MessageSquare, ThumbsUp, Wrench, Dumbbell } from 'lucide-react';
+import { Mic, ChevronDown, MessageSquare, ThumbsUp, Wrench, Dumbbell, Check } from 'lucide-react';
 import { getInterviewHistory, getUserRoles } from '@/services/api';
 import type { CommunicationAnalysisResponse, InterviewHistoryRecord, Role } from '@/types/database';
 import { isAnalyzed } from '@/lib/tracker';
@@ -128,11 +128,11 @@ export default function FeedbackPage() {
                       <section className="grid grid-cols-1 md:grid-cols-2 gap-3">
                         <div className="rounded-[22px] bg-[#FFFFFF] border border-[#E6E0D7] p-4 sm:p-5">
                           <h3 className="text-sm font-bold text-[#1A1714] flex items-center gap-2"><ThumbsUp className="w-4 h-4 text-[#2F6B42]" /> What worked</h3>
-                          <ul className="mt-2 space-y-2 text-[14px] text-[#1A1714] list-disc pl-5">{f.strengths.map((x, i) => <li key={i}>{x}</li>)}</ul>
+                          <ul className="mt-2 space-y-2 text-[14px] text-[#1A1714]">{f.strengths.map((x, i) => <li key={i} className="flex items-start gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-[#3F7A52]" strokeWidth={2.75} aria-hidden="true" /><span>{x}</span></li>)}</ul>
                         </div>
                         <div className="rounded-[22px] bg-[#FFFFFF] border border-[#E6E0D7] p-4 sm:p-5">
                           <h3 className="text-sm font-bold text-[#1A1714] flex items-center gap-2"><Wrench className="w-4 h-4 text-[#8A5A00]" /> Work on next</h3>
-                          <ul className="mt-2 space-y-2 text-[14px] text-[#1A1714] list-disc pl-5">{f.areas_to_improve.map((x, i) => <li key={i}>{x}</li>)}</ul>
+                          <ol className="mt-2 space-y-2 text-[14px] text-[#1A1714]">{f.areas_to_improve.map((x, i) => <li key={i} className="flex items-start gap-2"><span className="w-4 shrink-0 text-right font-semibold tabular-nums text-[#8A5A00]" aria-hidden="true">{i + 1}.</span><span>{x}</span></li>)}</ol>
                         </div>
                         <div className="rounded-[22px] bg-[#FFFFFF] border border-[#E6E0D7] p-4 sm:p-5">
                           <h3 className="text-sm font-bold text-[#1A1714]">Communication</h3>
@@ -147,7 +147,7 @@ export default function FeedbackPage() {
                         </div>
                         <div className="rounded-[22px] bg-[#FFFFFF] border border-[#E6E0D7] p-4 sm:p-5">
                           <h3 className="text-sm font-bold text-[#1A1714] flex items-center gap-2"><Dumbbell className="w-4 h-4" /> Practice exercises</h3>
-                          <ul className="mt-2 space-y-2 text-[14px] text-[#1A1714] list-disc pl-5">{f.practice_exercises.map((x, i) => <li key={i}>{x}</li>)}</ul>
+                          <ol className="mt-2 space-y-2 text-[14px] text-[#1A1714]">{f.practice_exercises.map((x, i) => <li key={i} className="flex items-start gap-2"><span className="w-4 shrink-0 text-right font-semibold tabular-nums text-[#8A5A00]" aria-hidden="true">{i + 1}.</span><span>{x}</span></li>)}</ol>
                         </div>
                       </section>
                     ) : (

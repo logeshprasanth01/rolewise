@@ -498,7 +498,7 @@ export default function DashboardPage() {
                       { label: 'Not started', v: preparationStats.notStarted, c: 'bg-[#D9D2C8]' },
                     ].map((l) => (
                       <li key={l.label} className="inline-flex items-center gap-1.5">
-                        <span className={`w-2 h-2 rounded-full ${l.c}`} aria-hidden="true" />
+                        <span className={`h-1.5 w-3 rounded-sm ${l.c}`} aria-hidden="true" />
                         {l.label} <span className="font-semibold text-[#1A1714] tabular-nums">{l.v}</span>
                       </li>
                     ))}

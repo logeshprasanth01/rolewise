@@ -1,5 +1,14 @@
 import type { Metadata } from 'next';
+import { Playfair_Display } from 'next/font/google';
 import { Landing } from '@/components/landing/Landing';
+
+const accent = Playfair_Display({
+  variable: '--font-accent',
+  subsets: ['latin'],
+  style: ['italic'],
+  weight: ['600', '700'],
+  display: 'swap',
+});
 
 export const metadata: Metadata = {
   title: 'Rolewise — Prepare for the role, not just the interview',
@@ -8,5 +17,9 @@ export const metadata: Metadata = {
 };
 
 export default function WelcomePage() {
-  return <Landing />;
+  return (
+    <div className={accent.variable}>
+      <Landing />
+    </div>
+  );
 }

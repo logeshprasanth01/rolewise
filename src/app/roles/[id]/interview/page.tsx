@@ -957,7 +957,7 @@ export default function InterviewPage() {
               {finalImprovements.length > 0 ? (
                 finalImprovements.map((improvement, i) => (
                   <li key={i} className="flex items-start gap-2">
-                    <span className="text-[#C58A2B] font-bold">•</span>
+                    <span className="w-4 shrink-0 text-right font-semibold tabular-nums text-[#C58A2B]" aria-hidden="true">{i + 1}.</span>
                     <span>{improvement}</span>
                   </li>
                 ))
@@ -1337,7 +1337,7 @@ export default function InterviewPage() {
             <div className="flex items-center gap-2.5">
               <span className="w-2.5 h-2.5 rounded-full bg-[#D97968] animate-pulse" />
               <span className="text-xs font-semibold text-[#D97968]">
-                🔴 Recording · {formattedDuration}
+                Recording {formattedDuration}
               </span>
             </div>
             <button
@@ -1529,7 +1529,7 @@ export default function InterviewPage() {
               <ul className="space-y-1 text-xs text-[#1A1714]">
                 {currentAnalysis.improvements.map((imp, idx) => (
                   <li key={idx} className="flex items-start gap-1.5">
-                    <span className="text-[#C58A2B] font-bold">•</span>
+                    <span className="w-4 shrink-0 text-right font-semibold tabular-nums text-[#C58A2B]" aria-hidden="true">{idx + 1}.</span>
                     <span>{imp}</span>
                   </li>
                 ))}
