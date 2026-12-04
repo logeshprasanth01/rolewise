@@ -412,7 +412,7 @@ function HeroBackdrop() {
 const HEADLINE = ['Prepare', 'for', 'the', 'role,', 'not', 'just', 'the', 'interview.'];
 
 const HERO_ROLES = ['Sales executive', 'Data analyst', 'Software engineer', 'Product manager', 'Marketing manager', 'Customer success', 'Operations lead', 'Financial analyst'];
-const HERO_CHIPS = ['Sales', 'Software engineer', 'Data analyst', 'Product manager', 'Marketing', 'Customer success'];
+const HERO_CHIPS = ['Sales', 'Software engineer', 'Data analyst', 'Product manager', 'Marketing'];
 
 const HERO_CARDS: { tab: TabId; label: string; image: string; pos: string; note: string }[] = [
   { tab: 'jobs', label: 'Find jobs', image: '/landing/v2-find-jobs.webp', pos: '62% 0%', note: 'Real openings, hourly' },
@@ -463,6 +463,8 @@ function HeroSearch() {
   const router = useRouter();
   const [q, setQ] = useState('');
   const [focused, setFocused] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const boxRef = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<{ status: 'idle' | 'loading' | 'done' | 'error'; total?: number; companies?: number; jobs?: HeroJob[]; relaxedDomain?: string | null }>({ status: 'idle' });
   const typed = useTypedPlaceholder(HERO_ROLES, focused || q.length > 0);
   const query = q.trim();
@@ -492,10 +494,27 @@ function HeroSearch() {
 
   const target = session ? `/find-jobs?q=${encodeURIComponent(query)}` : '/auth?mode=signup';
   const ctaLabel = session ? 'See all in Find jobs' : 'Sign up free to see all and check your fit';
-  const open = query.length >= 2 && state.status !== 'idle';
+  const open = query.length >= 2 && state.status !== 'idle' && !dismissed;
+
+  // Close the results on Escape or a click outside; typing opens them again.
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (boxRef.current && !boxRef.current.contains(e.target as Node)) setDismissed(true);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setDismissed(true);
+    };
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
 
   return (
-    <div className="relative mx-auto mt-9 w-full max-w-[640px] text-left">
+    <div ref={boxRef} className="relative mx-auto mt-8 w-full max-w-[640px] text-left">
       <form
         role="search"
         onSubmit={(e) => {
@@ -511,8 +530,14 @@ function HeroSearch() {
         <input
           id="hero-q"
           value={q}
-          onChange={(e) => setQ(e.target.value)}
-          onFocus={() => setFocused(true)}
+          onChange={(e) => {
+            setQ(e.target.value);
+            setDismissed(false);
+          }}
+          onFocus={() => {
+            setFocused(true);
+            setDismissed(false);
+          }}
           onBlur={() => setFocused(false)}
           autoComplete="off"
           placeholder={focused ? 'Role, skill or company' : `Try “${typed}”`}
@@ -532,7 +557,10 @@ function HeroSearch() {
           <li key={c}>
             <button
               type="button"
-              onClick={() => setQ(c)}
+              onClick={() => {
+                setQ(c);
+                setDismissed(false);
+              }}
               className="min-h-[36px] rounded-full border border-[#1A1714]/10 bg-white/55 px-3.5 text-[13px] font-medium text-[#1A1714] backdrop-blur transition hover:bg-white active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A1714]"
             >
               {c}
@@ -640,7 +668,7 @@ function HeroArc({ onPick }: { onPick: (t: TabId) => void }) {
   }, []);
 
   return (
-    <div className="relative mx-auto mt-16 max-w-[1240px] px-5 md:px-8">
+    <div className="relative mx-auto mt-12 max-w-[1240px] px-5 md:px-8">
       {/* Desktop: 3D arc */}
       <div ref={stageRef} className="rwl-arc relative hidden h-[330px] md:block" aria-label="Rolewise features">
         {HERO_CARDS.map((c, i) => {
@@ -689,7 +717,7 @@ function Hero({ onFindJobs, onPick }: { onFindJobs: () => void; onPick: (t: TabI
   return (
     <section className="rwl-hero-yellow relative overflow-hidden pt-[72px] text-[#1A1714]">
       <HeroBackdrop />
-      <div className="relative mx-auto max-w-[1240px] px-5 pt-12 text-center md:px-8 lg:pt-16">
+      <div className="relative mx-auto max-w-[1240px] px-5 pt-10 text-center md:px-8 lg:pt-12">
         <a
           href="#product"
           onClick={onFindJobs}
@@ -700,7 +728,7 @@ function Hero({ onFindJobs, onPick }: { onFindJobs: () => void; onPick: (t: TabI
           <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
         </a>
 
-        <h1 className="mx-auto mt-7 max-w-[920px] text-[44px] font-semibold leading-[1.02] tracking-[-0.035em] [text-wrap:balance] sm:text-[62px] lg:text-[76px]">
+        <h1 className="mx-auto mt-6 max-w-[920px] text-[44px] font-semibold leading-[1.02] tracking-[-0.035em] [text-wrap:balance] sm:text-[62px] lg:text-[76px]">
           {HEADLINE.map((w, i) => (
             <React.Fragment key={i}>
               <span className="rwl-word">
@@ -724,7 +752,7 @@ function Hero({ onFindJobs, onPick }: { onFindJobs: () => void; onPick: (t: TabI
             </React.Fragment>
           ))}
         </h1>
-        <p className="rwl-enter mx-auto mt-6 max-w-[560px] text-[18px] leading-relaxed text-[#3F3A2E] [animation-delay:420ms] [text-wrap:pretty]">
+        <p className="rwl-enter mx-auto mt-5 max-w-[560px] text-[18px] leading-relaxed text-[#3F3A2E] [animation-delay:420ms] [text-wrap:pretty]">
           Search real jobs in every field, see how well you fit each requirement, and practise for that exact role.
         </p>
 
