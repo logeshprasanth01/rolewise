@@ -414,14 +414,6 @@ const HEADLINE = ['Prepare', 'for', 'the', 'role,', 'not', 'just', 'the', 'inter
 const HERO_ROLES = ['Sales executive', 'Data analyst', 'Software engineer', 'Product manager', 'Marketing manager', 'Customer success', 'Operations lead', 'Financial analyst'];
 const HERO_CHIPS = ['Sales', 'Software engineer', 'Data analyst', 'Product manager', 'Marketing'];
 
-const HERO_CARDS: { tab: TabId; label: string; image: string; pos: string; note: string }[] = [
-  { tab: 'jobs', label: 'Find jobs', image: '/landing/v2-find-jobs.webp', pos: '62% 0%', note: 'Real openings, hourly' },
-  { tab: 'fit', label: 'Role fit', image: '/landing/v2-role-fit.webp', pos: '58% 18%', note: 'Every requirement explained' },
-  { tab: 'prep', label: 'Prep plan', image: '/landing/v2-prep.webp', pos: '52% 22%', note: 'Gaps become a plan' },
-  { tab: 'interview', label: 'Mock interview', image: '/landing/v2-mock-interview.webp', pos: '56% 30%', note: 'Questions for this role' },
-  { tab: 'tracker', label: 'Job tracker', image: '/landing/v2-tracker.webp', pos: '54% 8%', note: 'Six stages, follow-ups' },
-];
-
 type HeroJob = { id: string; title: string; company: string; logo: string | null; location: string; isNew?: boolean };
 
 /** Cycles role names in the search placeholder with a typing effect. */
@@ -637,82 +629,46 @@ function HeroSearch() {
   );
 }
 
-/** Five product cards on a 3D arc that opens up as you scroll. */
-function HeroArc({ onPick }: { onPick: (t: TabId) => void }) {
-  const stageRef = useRef<HTMLDivElement>(null);
+/** The home dashboard in a glass frame; it tilts back and settles flat as you scroll. */
+function HeroShowcase() {
+  const frameRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const stage = stageRef.current;
-    if (!stage) return;
+    const frame = frameRef.current;
+    if (!frame) return;
     gsap.registerPlugin(ScrollTrigger);
     const mm = gsap.matchMedia();
-    mm.add('(min-width: 768px) and (prefers-reduced-motion: no-preference)', () => {
-      const cards = gsap.utils.toArray<HTMLElement>('[data-arc]', stage);
-      const mid = (cards.length - 1) / 2;
-      cards.forEach((card, i) => {
-        const o = i - mid;
-        gsap.fromTo(
-          card,
-          { x: o * 120, z: -Math.abs(o) * 160, rotationY: -o * 30, y: Math.abs(o) * 40 + 30 },
-          {
-            x: o * 236,
-            z: -Math.abs(o) * 70,
-            rotationY: -o * 12,
-            y: Math.abs(o) * 22,
-            ease: 'none',
-            scrollTrigger: { trigger: stage, start: 'top 95%', end: 'top 30%', scrub: 0.7 },
-          },
-        );
-      });
+    mm.add('(prefers-reduced-motion: no-preference)', () => {
+      gsap.fromTo(
+        frame,
+        { rotationX: 20, scale: 0.9, y: 30, transformOrigin: '50% 0%' },
+        { rotationX: 0, scale: 1, y: 0, ease: 'none', scrollTrigger: { trigger: frame, start: 'top 95%', end: 'top 25%', scrub: 0.6 } },
+      );
     });
     return () => mm.revert();
   }, []);
 
   return (
-    <div className="relative mx-auto mt-12 max-w-[1240px] px-5 md:px-8">
-      {/* Desktop: 3D arc */}
-      <div ref={stageRef} className="rwl-arc relative hidden h-[330px] md:block" aria-label="Rolewise features">
-        {HERO_CARDS.map((c, i) => {
-          const o = i - (HERO_CARDS.length - 1) / 2;
-          return (
-            <a
-              key={c.tab}
-              href="#product"
-              onClick={() => onPick(c.tab)}
-              data-arc
-              className="rwl-arc-card group absolute left-1/2 top-0 -ml-[150px] block w-[300px] focus-visible:outline-none"
-              style={{ zIndex: 10 - Math.abs(o) * 2, transform: `translateX(${o * 236}px) translateY(${Math.abs(o) * 22}px) rotateY(${-o * 12}deg)` }}
-            >
-              <span className="rwl-arc-inner block overflow-hidden rounded-[22px] border border-black/10 bg-white shadow-[0_30px_60px_-28px_rgba(80,50,0,0.6)] transition-[transform,box-shadow] duration-300 group-hover:-translate-y-3 group-hover:shadow-[0_40px_70px_-24px_rgba(80,50,0,0.7)] group-focus-visible:ring-2 group-focus-visible:ring-[#1A1714]">
-                <span className="flex items-center justify-between border-b border-[#EFEBE4] px-4 py-3">
-                  <span className="text-[14px] font-semibold text-[#1A1714]">{c.label}</span>
-                  <span className="text-[12px] text-[#8A8178]">{c.note}</span>
-                </span>
-                <img src={c.image} alt="" loading="eager" className="block aspect-[4/3] w-full object-cover" style={{ objectPosition: c.pos }} />
-              </span>
-            </a>
-          );
-        })}
+    <div className="relative mx-auto mt-12 max-w-[1120px] px-5 [perspective:1800px] md:px-8">
+      <div aria-hidden className="pointer-events-none absolute inset-x-[10%] top-[8%] -z-0 h-[70%] rounded-full bg-white/50 blur-[90px]" />
+      <div
+        ref={frameRef}
+        className="rwl-glass-frame relative rounded-[30px] border border-white/70 bg-white/25 p-2 shadow-[0_50px_100px_-40px_rgba(80,50,0,0.65),inset_0_1px_0_rgba(255,255,255,0.8)] backdrop-blur-xl backdrop-saturate-150 sm:p-3"
+      >
+        <img
+          src="/landing/v2-dashboard.webp"
+          alt="Rolewise home dashboard with today's prep, saved roles, fit scores and new jobs"
+          width={1440}
+          height={900}
+          loading="eager"
+          fetchPriority="high"
+          className="block w-full rounded-[22px] border border-black/[0.06] bg-white"
+        />
       </div>
-
-      {/* Phones: swipeable row */}
-      <ul className="-mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-2 [scrollbar-width:none] md:hidden" aria-label="Rolewise features">
-        {HERO_CARDS.map((c) => (
-          <li key={c.tab} className="w-[78%] shrink-0 snap-center">
-            <a href="#product" onClick={() => onPick(c.tab)} className="block overflow-hidden rounded-[22px] border border-black/10 bg-white shadow-[0_24px_50px_-28px_rgba(80,50,0,0.6)]">
-              <span className="flex items-center justify-between border-b border-[#EFEBE4] px-4 py-3">
-                <span className="text-[14px] font-semibold text-[#1A1714]">{c.label}</span>
-                <span className="text-[12px] text-[#8A8178]">{c.note}</span>
-              </span>
-              <img src={c.image} alt="" loading="lazy" className="block aspect-[4/3] w-full object-cover" style={{ objectPosition: c.pos }} />
-            </a>
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }
 
-function Hero({ onFindJobs, onPick }: { onFindJobs: () => void; onPick: (t: TabId) => void }) {
+function Hero({ onFindJobs }: { onFindJobs: () => void }) {
   const { session } = useAuth();
   return (
     <section className="rwl-hero-yellow relative overflow-hidden pt-[72px] text-[#1A1714]">
@@ -770,7 +726,7 @@ function Hero({ onFindJobs, onPick }: { onFindJobs: () => void; onPick: (t: TabI
       </div>
 
       <div className="rwl-enter [animation-delay:760ms]">
-        <HeroArc onPick={onPick} />
+        <HeroShowcase />
       </div>
 
       <a
@@ -1611,7 +1567,7 @@ export function Landing() {
       </header>
 
       <main id="main">
-        <Hero onFindJobs={() => setTab('jobs')} onPick={setTab} />
+        <Hero onFindJobs={() => setTab('jobs')} />
         <LiveStats />
 
 
