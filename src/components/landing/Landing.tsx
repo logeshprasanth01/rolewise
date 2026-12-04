@@ -5,6 +5,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CompanyLogo } from '@/components/jobs/CompanyLogo';
+import { GlossyIcon, type GlossyShape, type GlossyTone } from '@/components/brand/GlossyIcon';
 import {
   type LucideIcon,
   ArrowRight,
@@ -16,7 +17,6 @@ import {
   ArrowUpRight,
   CheckCircle2,
   ChevronDown,
-  Clock,
   FileText,
   Info,
   LayoutDashboard,
@@ -411,8 +411,69 @@ function HeroBackdrop() {
 
 const HEADLINE = ['Prepare', 'for', 'the', 'role,', 'not', 'just', 'the', 'interview.'];
 
-const HERO_ROLES = ['Sales executive', 'Data analyst', 'Software engineer', 'Product manager', 'Marketing manager', 'Customer success', 'Operations lead', 'Financial analyst'];
-const HERO_CHIPS = ['Sales', 'Software engineer', 'Data analyst', 'Product manager', 'Marketing'];
+// Fastest-growing roles: LinkedIn Jobs on the Rise 2026 and WEF Future of Jobs 2025.
+const HERO_ROLES = [
+  'AI engineer',
+  'AI consultant',
+  'Machine learning engineer',
+  'Data engineer',
+  'FinTech engineer',
+  'Cybersecurity analyst',
+  'Site reliability engineer',
+  'Renewable energy engineer',
+  'Sales executive',
+];
+const HERO_CHIPS: { label: string; q: string }[] = [
+  { label: 'AI engineer', q: 'AI engineer' },
+  { label: 'ML engineer', q: 'Machine learning engineer' },
+  { label: 'Data engineer', q: 'Data engineer' },
+  { label: 'AI consultant', q: 'AI consultant' },
+  { label: 'Cybersecurity', q: 'Cybersecurity analyst' },
+];
+
+/** 3D icons that sit in the empty space beside the hero text and drift up at different speeds as you scroll. */
+const HERO_ICONS: { icon: LucideIcon; tone: GlossyTone; shape: GlossyShape; size: number; pos: string; drift: number; spin: number; float: string; tilt: string }[] = [
+  { icon: Briefcase, tone: 'green', shape: 'squircle', size: 62, pos: 'left-[7%] top-[150px] hidden lg:block', drift: -160, spin: -14, float: '', tilt: 'rw-tilt-r' },
+  { icon: Video, tone: 'orange', shape: 'squircle', size: 60, pos: 'right-[7%] top-[175px] hidden lg:block', drift: -200, spin: 16, float: 'rwl-float-b', tilt: 'rw-tilt-l' },
+  { icon: Target, tone: 'coral', shape: 'squircle', size: 52, pos: 'left-[15%] top-[400px] hidden xl:block', drift: -110, spin: 18, float: 'rwl-float-c', tilt: 'rw-tilt-l' },
+  { icon: Mic, tone: 'ink', shape: 'hex', size: 58, pos: 'right-[15%] top-[420px] hidden xl:block', drift: -130, spin: -16, float: '', tilt: '' },
+  { icon: ListChecks, tone: 'green', shape: 'squircle', size: 48, pos: 'left-[4%] top-[640px] hidden 2xl:block', drift: -240, spin: 12, float: 'rwl-float-b', tilt: 'rw-tilt-r' },
+  { icon: MessageSquare, tone: 'ink', shape: 'hex', size: 50, pos: 'right-[4%] top-[600px] hidden 2xl:block', drift: -260, spin: -12, float: 'rwl-float-c', tilt: 'rw-tilt-l' },
+];
+
+function HeroIcons() {
+  const rootRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const root = rootRef.current;
+    const hero = root?.closest('section');
+    if (!root || !hero) return;
+    gsap.registerPlugin(ScrollTrigger);
+    const mm = gsap.matchMedia();
+    mm.add('(min-width: 1024px) and (prefers-reduced-motion: no-preference)', () => {
+      gsap.utils.toArray<HTMLElement>('[data-hero-icon]', root).forEach((el) => {
+        gsap.to(el, {
+          y: Number(el.dataset.drift),
+          rotation: Number(el.dataset.spin),
+          ease: 'none',
+          scrollTrigger: { trigger: hero, start: 'top top', end: 'bottom top', scrub: 0.8 },
+        });
+      });
+    });
+    return () => mm.revert();
+  }, []);
+
+  return (
+    <div ref={rootRef} className="pointer-events-none absolute inset-0 z-0" aria-hidden>
+      {HERO_ICONS.map((f, i) => (
+        <div key={i} data-hero-icon data-drift={f.drift} data-spin={f.spin} className={`absolute ${f.pos}`}>
+          <div className={`rwl-float ${f.float}`}>
+            <GlossyIcon icon={f.icon} tone={f.tone} shape={f.shape} size={f.size} className={f.tilt} />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 type HeroJob = { id: string; title: string; company: string; logo: string | null; location: string; isNew?: boolean };
 
@@ -506,7 +567,7 @@ function HeroSearch() {
   }, [open]);
 
   return (
-    <div ref={boxRef} className="relative mx-auto mt-8 w-full max-w-[640px] text-left">
+    <div ref={boxRef} className="relative z-20 mx-auto mt-7 w-full max-w-[640px] text-left">
       <form
         role="search"
         onSubmit={(e) => {
@@ -544,18 +605,19 @@ function HeroSearch() {
         </button>
       </form>
 
-      <ul className="rwl-enter mt-4 flex flex-wrap justify-center gap-2 [animation-delay:600ms]" aria-label="Popular searches">
+      <ul className="rwl-enter mt-4 flex flex-wrap items-center justify-center gap-2 [animation-delay:600ms]" aria-label="Fastest-growing roles">
+        <li className="mr-1 text-[13px] font-medium text-[#4A3F12]">Hiring fastest:</li>
         {HERO_CHIPS.map((c) => (
-          <li key={c}>
+          <li key={c.q}>
             <button
               type="button"
               onClick={() => {
-                setQ(c);
+                setQ(c.q);
                 setDismissed(false);
               }}
               className="min-h-[36px] rounded-full border border-[#1A1714]/10 bg-white/55 px-3.5 text-[13px] font-medium text-[#1A1714] backdrop-blur transition hover:bg-white active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A1714]"
             >
-              {c}
+              {c.label}
             </button>
           </li>
         ))}
@@ -648,7 +710,7 @@ function HeroShowcase() {
   }, []);
 
   return (
-    <div className="relative mx-auto mt-12 max-w-[1120px] px-5 [perspective:1800px] md:px-8">
+    <div className="relative mx-auto mt-9 max-w-[1120px] px-5 [perspective:1800px] md:px-8">
       <div aria-hidden className="pointer-events-none absolute inset-x-[10%] top-[8%] -z-0 h-[70%] rounded-full bg-white/50 blur-[90px]" />
       <div
         ref={frameRef}
@@ -669,11 +731,11 @@ function HeroShowcase() {
 }
 
 function Hero({ onFindJobs }: { onFindJobs: () => void }) {
-  const { session } = useAuth();
   return (
     <section className="rwl-hero-yellow relative overflow-hidden pt-[72px] text-[#1A1714]">
       <HeroBackdrop />
-      <div className="relative mx-auto max-w-[1240px] px-5 pt-10 text-center md:px-8 lg:pt-12">
+      <HeroIcons />
+      <div className="relative z-20 mx-auto max-w-[1240px] px-5 pt-8 text-center md:px-8 lg:pt-9">
         <a
           href="#product"
           onClick={onFindJobs}
@@ -684,7 +746,7 @@ function Hero({ onFindJobs }: { onFindJobs: () => void }) {
           <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
         </a>
 
-        <h1 className="mx-auto mt-6 max-w-[920px] text-[44px] font-semibold leading-[1.02] tracking-[-0.035em] [text-wrap:balance] sm:text-[62px] lg:text-[76px]">
+        <h1 className="mx-auto mt-5 max-w-[860px] text-[40px] font-semibold leading-[1.03] tracking-[-0.035em] [text-wrap:balance] sm:text-[54px] lg:text-[64px]">
           {HEADLINE.map((w, i) => (
             <React.Fragment key={i}>
               <span className="rwl-word">
@@ -708,24 +770,15 @@ function Hero({ onFindJobs }: { onFindJobs: () => void }) {
             </React.Fragment>
           ))}
         </h1>
-        <p className="rwl-enter mx-auto mt-5 max-w-[560px] text-[18px] leading-relaxed text-[#3F3A2E] [animation-delay:420ms] [text-wrap:pretty]">
+        <p className="rwl-enter mx-auto mt-4 max-w-[560px] text-[17px] leading-relaxed text-[#3F3A2E] [animation-delay:420ms] [text-wrap:pretty]">
           Search real jobs in every field, see how well you fit each requirement, and practise for that exact role.
         </p>
 
         <HeroSearch />
 
-        <p className="rwl-enter mt-6 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[14px] text-[#4A3F12] [animation-delay:680ms]">
-          <span className="inline-flex items-center gap-2">
-            <Clock className="h-4 w-4 shrink-0 text-[#1A1714]" aria-hidden />
-            {session ? 'You are signed in. Pick up where you left off.' : 'Free during early access'}
-          </span>
-          <a href="#fit" className="inline-flex items-center gap-1 font-semibold text-[#1A1714] underline-offset-4 hover:underline">
-            Try the fit score <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-          </a>
-        </p>
       </div>
 
-      <div className="rwl-enter [animation-delay:760ms]">
+      <div className="rwl-enter relative z-10 [animation-delay:700ms]">
         <HeroShowcase />
       </div>
 
