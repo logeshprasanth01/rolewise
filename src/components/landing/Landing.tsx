@@ -945,8 +945,10 @@ export function Landing() {
       </a>
 
       <header
-        className={`fixed inset-x-0 top-0 z-50 border-b border-[#E6E0D7] bg-white transition-shadow duration-300 ${
-          scrolled ? 'shadow-[0_8px_24px_-18px_rgba(26,23,20,0.35)]' : ''
+        className={`fixed inset-x-0 top-0 z-50 border-b transition-[background-color,border-color,box-shadow,backdrop-filter] duration-300 ${
+          scrolled && !menuOpen
+            ? 'border-white/50 bg-white/95 supports-[backdrop-filter]:bg-white/65 shadow-[0_8px_24px_-18px_rgba(26,23,20,0.35)] backdrop-blur-md backdrop-saturate-150'
+            : 'border-[#E6E0D7] bg-white'
         }`}
       >
         <div className="mx-auto flex h-[72px] max-w-[1240px] items-center justify-between px-5 md:px-8">
