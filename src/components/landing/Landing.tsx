@@ -3,6 +3,8 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { CompanyLogo } from '@/components/jobs/CompanyLogo';
 import {
   type LucideIcon,
   ArrowRight,
@@ -12,7 +14,6 @@ import {
   ShieldCheck,
   Target,
   ArrowUpRight,
-  Bell,
   CheckCircle2,
   ChevronDown,
   Clock,
@@ -31,7 +32,6 @@ import {
 import { useAuth } from '@/context/AuthContext';
 import { RolewiseLogo } from '@/components/brand/RolewiseLogo';
 import { Mascot } from '@/components/brand/Mascot';
-import { GlossyIcon, type GlossyShape, type GlossyTone } from '@/components/brand/GlossyIcon';
 import { CtaIllustration } from '@/components/landing/CtaIllustration';
 import { openRowi } from '@/lib/rowi-events';
 import { gsap } from 'gsap';
@@ -411,60 +411,283 @@ function HeroBackdrop() {
 
 const HEADLINE = ['Prepare', 'for', 'the', 'role,', 'not', 'just', 'the', 'interview.'];
 
-const FLOATERS: { icon: LucideIcon; tone: GlossyTone; shape: GlossyShape; cls: string; depth: string; size: number; float: string; tilt: string }[] = [
-  { icon: FileText, tone: 'cream', shape: 'hex', cls: 'left-[-7%] top-[30%]', depth: '-18px', size: 78, float: '', tilt: 'rw-tilt-l' },
-  { icon: Target, tone: 'coral', shape: 'squircle', cls: 'right-[-4%] top-[-10%]', depth: '22px', size: 66, float: 'rwl-float-b', tilt: 'rw-tilt-r' },
-  { icon: Mic, tone: 'ink', shape: 'hex', cls: 'right-[-7%] top-[40%]', depth: '-26px', size: 72, float: 'rwl-float-c', tilt: '' },
-  { icon: ListChecks, tone: 'green', shape: 'squircle', cls: 'left-[38%] top-[-13%]', depth: '30px', size: 58, float: 'rwl-float-c', tilt: 'rw-tilt-r' },
-  { icon: MessageSquare, tone: 'ink', shape: 'hex', cls: 'left-[2%] top-[-11%]', depth: '14px', size: 52, float: 'rwl-float-b', tilt: 'rw-tilt-l' },
-  { icon: Briefcase, tone: 'green', shape: 'squircle', cls: 'left-[10%] bottom-[-10%]', depth: '-20px', size: 74, float: 'rwl-float-c', tilt: 'rw-tilt-r' },
-  { icon: Video, tone: 'orange', shape: 'squircle', cls: 'right-[-5%] bottom-[2%]', depth: '24px', size: 70, float: 'rwl-float-b', tilt: 'rw-tilt-l' },
-]
+const HERO_ROLES = ['Sales executive', 'Data analyst', 'Software engineer', 'Product manager', 'Marketing manager', 'Customer success', 'Operations lead', 'Financial analyst'];
+const HERO_CHIPS = ['Sales', 'Software engineer', 'Data analyst', 'Product manager', 'Marketing', 'Customer success'];
 
-function Hero({ onFindJobs }: { onFindJobs: () => void }) {
-  const ref = useRef<HTMLElement>(null);
-  const mockRef = useRef<HTMLDivElement>(null);
+const HERO_CARDS: { tab: TabId; label: string; image: string; pos: string; note: string }[] = [
+  { tab: 'jobs', label: 'Find jobs', image: '/landing/v2-find-jobs.webp', pos: '62% 0%', note: 'Real openings, hourly' },
+  { tab: 'fit', label: 'Role fit', image: '/landing/v2-role-fit.webp', pos: '58% 18%', note: 'Every requirement explained' },
+  { tab: 'prep', label: 'Prep plan', image: '/landing/v2-prep.webp', pos: '52% 22%', note: 'Gaps become a plan' },
+  { tab: 'interview', label: 'Mock interview', image: '/landing/v2-mock-interview.webp', pos: '56% 30%', note: 'Questions for this role' },
+  { tab: 'tracker', label: 'Job tracker', image: '/landing/v2-tracker.webp', pos: '54% 8%', note: 'Six stages, follow-ups' },
+];
+
+type HeroJob = { id: string; title: string; company: string; logo: string | null; location: string; isNew?: boolean };
+
+/** Cycles role names in the search placeholder with a typing effect. */
+function useTypedPlaceholder(words: string[], paused: boolean) {
+  const [text, setText] = useState(words[0]);
+  useEffect(() => {
+    if (paused || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    let w = 0;
+    let i = words[0].length;
+    let deleting = true;
+    let id = 0;
+    const step = () => {
+      if (deleting) {
+        i -= 1;
+        if (i <= 0) {
+          deleting = false;
+          w = (w + 1) % words.length;
+        }
+      } else {
+        i += 1;
+      }
+      const current = words[w];
+      setText(current.slice(0, Math.max(0, i)));
+      let delay = deleting ? 38 : 72;
+      if (!deleting && i >= current.length) {
+        deleting = true;
+        delay = 1700;
+      }
+      id = window.setTimeout(step, delay);
+    };
+    id = window.setTimeout(step, 1700);
+    return () => window.clearTimeout(id);
+  }, [words, paused]);
+  return text;
+}
+
+function HeroSearch() {
   const { session } = useAuth();
+  const router = useRouter();
+  const [q, setQ] = useState('');
+  const [focused, setFocused] = useState(false);
+  const [state, setState] = useState<{ status: 'idle' | 'loading' | 'done' | 'error'; total?: number; companies?: number; jobs?: HeroJob[]; relaxedDomain?: string | null }>({ status: 'idle' });
+  const typed = useTypedPlaceholder(HERO_ROLES, focused || q.length > 0);
+  const query = q.trim();
 
   useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    if (!window.matchMedia('(pointer: fine)').matches) return;
-    let frame = 0;
-    const onMove = (e: PointerEvent) => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        const r = el.getBoundingClientRect();
-        el.style.setProperty('--mx', String(((e.clientX - r.left) / r.width - 0.5) * 2));
-        el.style.setProperty('--my', String(((e.clientY - r.top) / r.height - 0.5) * 2));
-      });
-    };
-    el.addEventListener('pointermove', onMove);
+    if (query.length < 2) {
+      const id = requestAnimationFrame(() => setState({ status: 'idle' }));
+      return () => cancelAnimationFrame(id);
+    }
+    const ctrl = new AbortController();
+    const t = window.setTimeout(() => {
+      setState((s) => ({ ...s, status: 'loading' }));
+      fetch(`/api/jobs?q=${encodeURIComponent(query)}&page=1`, { signal: ctrl.signal })
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+        .then((d: { total: number; companies: number; jobs: HeroJob[]; relaxed?: boolean; relaxedDomain?: string | null }) =>
+          setState({ status: 'done', total: d.total, companies: d.companies, jobs: (d.jobs || []).slice(0, 3), relaxedDomain: d.relaxed ? d.relaxedDomain : null }),
+        )
+        .catch((e) => {
+          if ((e as Error).name !== 'AbortError') setState({ status: 'error' });
+        });
+    }, 320);
     return () => {
-      el.removeEventListener('pointermove', onMove);
-      cancelAnimationFrame(frame);
+      window.clearTimeout(t);
+      ctrl.abort();
     };
-  }, []);
+  }, [query]);
 
-  // The product shot starts tilted back and flattens as you scroll into it.
+  const target = session ? `/find-jobs?q=${encodeURIComponent(query)}` : '/auth?mode=signup';
+  const ctaLabel = session ? 'See all in Find jobs' : 'Sign up free to see all and check your fit';
+  const open = query.length >= 2 && state.status !== 'idle';
+
+  return (
+    <div className="relative mx-auto mt-9 w-full max-w-[640px] text-left">
+      <form
+        role="search"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (query.length >= 2) router.push(target);
+        }}
+        className="rwl-enter flex items-center gap-2 rounded-full border border-[#1A1714]/10 bg-white p-2 pl-5 shadow-[0_24px_60px_-24px_rgba(120,80,0,0.55)] transition focus-within:shadow-[0_24px_60px_-20px_rgba(120,80,0,0.7)] focus-within:ring-2 focus-within:ring-[#1A1714]/80 [animation-delay:520ms]"
+      >
+        <Search className="h-5 w-5 shrink-0 text-[#5E554B]" aria-hidden />
+        <label htmlFor="hero-q" className="sr-only">
+          Search real jobs by role, skill or company
+        </label>
+        <input
+          id="hero-q"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          autoComplete="off"
+          placeholder={focused ? 'Role, skill or company' : `Try “${typed}”`}
+          className="min-w-0 flex-1 bg-transparent py-2.5 text-[16px] text-[#1A1714] placeholder:text-[#8A8178] focus:outline-none"
+        />
+        <button
+          type="submit"
+          className="inline-flex min-h-[46px] shrink-0 items-center gap-2 rounded-full bg-[#1A1714] px-5 text-[15px] font-semibold text-white transition hover:bg-black active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D]"
+        >
+          <span className="hidden sm:inline">Search jobs</span>
+          <ArrowRight className="h-4 w-4" aria-hidden />
+        </button>
+      </form>
+
+      <ul className="rwl-enter mt-4 flex flex-wrap justify-center gap-2 [animation-delay:600ms]" aria-label="Popular searches">
+        {HERO_CHIPS.map((c) => (
+          <li key={c}>
+            <button
+              type="button"
+              onClick={() => setQ(c)}
+              className="min-h-[36px] rounded-full border border-[#1A1714]/10 bg-white/55 px-3.5 text-[13px] font-medium text-[#1A1714] backdrop-blur transition hover:bg-white active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A1714]"
+            >
+              {c}
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      <div
+        aria-live="polite"
+        className={`rwl-results absolute inset-x-0 top-[72px] z-30 overflow-hidden rounded-3xl border border-black/5 bg-white/95 text-[#1A1714] shadow-[0_40px_80px_-30px_rgba(26,23,20,0.55)] backdrop-blur ${open ? 'rwl-results-open' : ''}`}
+      >
+        {open && (
+          <div className="p-4 sm:p-5">
+            {state.status === 'loading' && (
+              <div className="space-y-3" aria-label="Searching">
+                {[0, 1, 2].map((i) => (
+                  <div key={i} className="flex items-center gap-3">
+                    <span className="h-10 w-10 animate-pulse rounded-xl bg-[#F1EEE7]" />
+                    <span className="h-4 flex-1 animate-pulse rounded bg-[#F1EEE7]" />
+                  </div>
+                ))}
+              </div>
+            )}
+            {state.status === 'error' && <p className="text-[14px] text-[#5E554B]">Couldn’t load jobs just now. Try again in a moment.</p>}
+            {state.status === 'done' && (
+              <>
+                <p className="flex flex-wrap items-center gap-x-2 text-[14px] text-[#5E554B]">
+                  <span className="relative flex h-2 w-2" aria-hidden>
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#6FA77F] opacity-60 motion-reduce:hidden" />
+                    <span className="relative inline-flex h-2 w-2 rounded-full bg-[#6FA77F]" />
+                  </span>
+                  {state.total ? (
+                    <>
+                      <b className="text-[#1A1714] tabular-nums">{state.total.toLocaleString('en-IN')}</b>
+                      {state.relaxedDomain ? ` open roles in ${state.relaxedDomain}` : ` open roles for “${query}”`}
+                      {state.companies ? ` at ${state.companies.toLocaleString('en-IN')} companies` : ''}
+                    </>
+                  ) : (
+                    <>No openings for “{query}” right now. Try a broader role.</>
+                  )}
+                </p>
+                {!!state.jobs?.length && (
+                  <ul className="mt-3 divide-y divide-[#EFEBE4]">
+                    {state.jobs.map((j) => (
+                      <li key={j.id} className="flex items-center gap-3 py-2.5">
+                        <CompanyLogo company={j.company} logo={j.logo} className="h-10 w-10 shrink-0 rounded-xl text-[14px]" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[15px] font-semibold">{j.title}</span>
+                          <span className="block truncate text-[13px] text-[#5E554B]">
+                            {j.company} · {j.location}
+                          </span>
+                        </span>
+                        {j.isNew && <span className="shrink-0 rounded-md bg-[#FFE58A] px-2 py-0.5 text-[11px] font-bold text-[#5C4A00]">NEW</span>}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {!!state.total && (
+                  <Link
+                    href={target}
+                    className="mt-3 flex min-h-[48px] items-center justify-center gap-2 rounded-2xl bg-[#FFD84D] px-4 text-[15px] font-semibold text-[#1A1714] transition hover:bg-[#FFE27A] active:scale-[0.98]"
+                  >
+                    {ctaLabel}
+                    <ArrowRight className="h-4 w-4" aria-hidden />
+                  </Link>
+                )}
+              </>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Five product cards on a 3D arc that opens up as you scroll. */
+function HeroArc({ onPick }: { onPick: (t: TabId) => void }) {
+  const stageRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const mock = mockRef.current;
-    if (!mock) return;
+    const stage = stageRef.current;
+    if (!stage) return;
     gsap.registerPlugin(ScrollTrigger);
     const mm = gsap.matchMedia();
-    mm.add('(prefers-reduced-motion: no-preference)', () => {
-      gsap.fromTo(
-        mock,
-        { rotationX: 16, scale: 0.94, transformPerspective: 1400, transformOrigin: '50% 0%' },
-        { rotationX: 0, scale: 1, ease: 'none', scrollTrigger: { trigger: mock, start: 'top 92%', end: 'top 28%', scrub: 0.6 } },
-      );
+    mm.add('(min-width: 768px) and (prefers-reduced-motion: no-preference)', () => {
+      const cards = gsap.utils.toArray<HTMLElement>('[data-arc]', stage);
+      const mid = (cards.length - 1) / 2;
+      cards.forEach((card, i) => {
+        const o = i - mid;
+        gsap.fromTo(
+          card,
+          { x: o * 120, z: -Math.abs(o) * 160, rotationY: -o * 30, y: Math.abs(o) * 40 + 30 },
+          {
+            x: o * 236,
+            z: -Math.abs(o) * 70,
+            rotationY: -o * 12,
+            y: Math.abs(o) * 22,
+            ease: 'none',
+            scrollTrigger: { trigger: stage, start: 'top 95%', end: 'top 30%', scrub: 0.7 },
+          },
+        );
+      });
     });
     return () => mm.revert();
   }, []);
 
   return (
-    <section ref={ref} className="rwl-hero-yellow relative overflow-hidden pt-[72px] text-[#1A1714]">
+    <div className="relative mx-auto mt-16 max-w-[1240px] px-5 md:px-8">
+      {/* Desktop: 3D arc */}
+      <div ref={stageRef} className="rwl-arc relative hidden h-[330px] md:block" aria-label="Rolewise features">
+        {HERO_CARDS.map((c, i) => {
+          const o = i - (HERO_CARDS.length - 1) / 2;
+          return (
+            <a
+              key={c.tab}
+              href="#product"
+              onClick={() => onPick(c.tab)}
+              data-arc
+              className="rwl-arc-card group absolute left-1/2 top-0 -ml-[150px] block w-[300px] focus-visible:outline-none"
+              style={{ zIndex: 10 - Math.abs(o) * 2, transform: `translateX(${o * 236}px) translateY(${Math.abs(o) * 22}px) rotateY(${-o * 12}deg)` }}
+            >
+              <span className="rwl-arc-inner block overflow-hidden rounded-[22px] border border-black/10 bg-white shadow-[0_30px_60px_-28px_rgba(80,50,0,0.6)] transition-[transform,box-shadow] duration-300 group-hover:-translate-y-3 group-hover:shadow-[0_40px_70px_-24px_rgba(80,50,0,0.7)] group-focus-visible:ring-2 group-focus-visible:ring-[#1A1714]">
+                <span className="flex items-center justify-between border-b border-[#EFEBE4] px-4 py-3">
+                  <span className="text-[14px] font-semibold text-[#1A1714]">{c.label}</span>
+                  <span className="text-[12px] text-[#8A8178]">{c.note}</span>
+                </span>
+                <img src={c.image} alt="" loading="eager" className="block aspect-[4/3] w-full object-cover" style={{ objectPosition: c.pos }} />
+              </span>
+            </a>
+          );
+        })}
+      </div>
+
+      {/* Phones: swipeable row */}
+      <ul className="-mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-2 [scrollbar-width:none] md:hidden" aria-label="Rolewise features">
+        {HERO_CARDS.map((c) => (
+          <li key={c.tab} className="w-[78%] shrink-0 snap-center">
+            <a href="#product" onClick={() => onPick(c.tab)} className="block overflow-hidden rounded-[22px] border border-black/10 bg-white shadow-[0_24px_50px_-28px_rgba(80,50,0,0.6)]">
+              <span className="flex items-center justify-between border-b border-[#EFEBE4] px-4 py-3">
+                <span className="text-[14px] font-semibold text-[#1A1714]">{c.label}</span>
+                <span className="text-[12px] text-[#8A8178]">{c.note}</span>
+              </span>
+              <img src={c.image} alt="" loading="lazy" className="block aspect-[4/3] w-full object-cover" style={{ objectPosition: c.pos }} />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Hero({ onFindJobs, onPick }: { onFindJobs: () => void; onPick: (t: TabId) => void }) {
+  const { session } = useAuth();
+  return (
+    <section className="rwl-hero-yellow relative overflow-hidden pt-[72px] text-[#1A1714]">
       <HeroBackdrop />
       <div className="relative mx-auto max-w-[1240px] px-5 pt-12 text-center md:px-8 lg:pt-16">
         <a
@@ -501,78 +724,39 @@ function Hero({ onFindJobs }: { onFindJobs: () => void }) {
             </React.Fragment>
           ))}
         </h1>
-        <p className="rwl-enter mx-auto mt-6 max-w-[600px] text-[18px] leading-relaxed text-[#3F3A2E] [animation-delay:420ms] [text-wrap:pretty]">
-          Find a job or paste your own, then add your resume. Rolewise shows how well you fit each requirement, turns the gaps
-          into a prep plan, and runs mock interviews written for that exact role.
+        <p className="rwl-enter mx-auto mt-6 max-w-[560px] text-[18px] leading-relaxed text-[#3F3A2E] [animation-delay:420ms] [text-wrap:pretty]">
+          Search real jobs in every field, see how well you fit each requirement, and practise for that exact role.
         </p>
-        <div className="rwl-enter mt-9 flex flex-col justify-center gap-3 [animation-delay:520ms] sm:flex-row sm:items-center">
-          <CtaButton variant="ink" />
-          <a
-            href="#fit"
-            className="inline-flex min-h-[50px] items-center justify-center gap-2 rounded-full border border-[#1A1714]/40 bg-white/30 px-7 text-[15px] font-medium transition hover:bg-white/60 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A1714]"
-          >
-            Try the fit score
+
+        <HeroSearch />
+
+        <p className="rwl-enter mt-6 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[14px] text-[#4A3F12] [animation-delay:680ms]">
+          <span className="inline-flex items-center gap-2">
+            <Clock className="h-4 w-4 shrink-0 text-[#1A1714]" aria-hidden />
+            {session ? 'You are signed in. Pick up where you left off.' : 'Free during early access'}
+          </span>
+          <a href="#fit" className="inline-flex items-center gap-1 font-semibold text-[#1A1714] underline-offset-4 hover:underline">
+            Try the fit score <ArrowRight className="h-3.5 w-3.5" aria-hidden />
           </a>
-        </div>
-        <p className="rwl-enter mt-5 flex items-center justify-center gap-2 text-[14px] text-[#4A3F12] [animation-delay:600ms]">
-          <Clock className="h-4 w-4 shrink-0 text-[#1A1714]" aria-hidden />
-          {session ? 'You are signed in. Pick up where you left off.' : 'Free during early access. About 10 minutes to your first fit score.'}
         </p>
       </div>
 
-      {/* Product shot with floating proof cards */}
-      <div className="rwl-enter relative mx-auto mt-14 max-w-[1120px] px-5 pb-16 [animation-delay:650ms] md:px-8 lg:mt-16 lg:pb-24">
-        <div ref={mockRef} className="relative will-change-transform">
-          <BrowserFrame src="/landing/v2-dashboard.webp" alt="Rolewise home with application stats and open roles for your target role" eager />
-        </div>
-
-        <div className="rwl-parallax pointer-events-none absolute left-0 top-[14%] hidden md:block lg:-left-6" style={{ ['--depth' as string]: '-16px' }} aria-hidden>
-          <div className="rwl-float rwl-float-b flex items-center gap-3 rounded-2xl border border-black/5 bg-white/90 p-3 pr-5 text-left shadow-[0_24px_50px_-20px_rgba(26,23,20,0.45)] backdrop-blur">
-            <span className="relative grid h-12 w-12 place-items-center rounded-full" style={{ background: 'conic-gradient(#6FA77F 0 100%, #EEE 0)' }}>
-              <span className="grid h-9 w-9 place-items-center rounded-full bg-white text-[12px] font-bold tabular-nums">100%</span>
-            </span>
-            <span>
-              <span className="block text-[15px] font-semibold">Strong fit</span>
-              <span className="block text-[13px] text-[#5E554B]">5 of 5 requirements</span>
-            </span>
-          </div>
-        </div>
-
-        <div className="rwl-parallax pointer-events-none absolute right-0 top-[38%] hidden md:block lg:-right-8" style={{ ['--depth' as string]: '20px' }} aria-hidden>
-          <div className="rwl-float flex items-center gap-3 rounded-2xl border border-[#F2D36B] bg-[#FFF6D1]/95 p-3 pr-3.5 text-left shadow-[0_24px_50px_-20px_rgba(120,80,0,0.45)] backdrop-blur">
-            <Bell className="h-5 w-5 text-[#8A5F14]" />
-            <span className="text-[14px]">
-              <b>4 new jobs</b> since your last visit
-            </span>
-            <span className="rounded-full bg-[#1A1714] px-3 py-1.5 text-[12px] font-semibold text-white">Show</span>
-          </div>
-        </div>
-
-        <div className="rwl-parallax pointer-events-none absolute bottom-[10%] left-[6%] hidden lg:block" style={{ ['--depth' as string]: '26px' }} aria-hidden>
-          <div className="rwl-float rwl-float-c flex items-center gap-3 rounded-2xl bg-[#1A1714] p-3 pr-5 text-left text-white shadow-[0_24px_50px_-20px_rgba(0,0,0,0.6)]">
-            <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#FFD84D] text-[#1A1714]">
-              <Mic className="h-5 w-5" />
-            </span>
-            <span>
-              <span className="block text-[12px] text-white/60">Mock interview · Question 1 of 5</span>
-              <span className="block text-[14px] font-semibold">Information architecture</span>
-            </span>
-          </div>
-        </div>
-
-        {FLOATERS.slice(0, 4).map((f, i) => (
-          <div key={i} className={`rwl-parallax pointer-events-none absolute hidden lg:block ${HERO_FLOATER_POS[i]}`} style={{ ['--depth' as string]: f.depth }} aria-hidden>
-            <div className={`rwl-float ${f.float}`}>
-              <GlossyIcon icon={f.icon} tone={f.tone} shape={f.shape} size={f.size * 0.85} className={f.tilt} />
-            </div>
-          </div>
-        ))}
+      <div className="rwl-enter [animation-delay:760ms]">
+        <HeroArc onPick={onPick} />
       </div>
+
+      <a
+        href="#product"
+        className="rwl-scroll-cue relative mx-auto mb-10 mt-10 flex w-fit flex-col items-center gap-2 text-[13px] font-medium text-[#4A3F12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A1714]"
+      >
+        See how it works
+        <span className="flex h-9 w-6 items-start justify-center rounded-full border-2 border-[#1A1714]/50 p-1" aria-hidden>
+          <span className="rwl-scroll-dot h-2 w-1 rounded-full bg-[#1A1714]" />
+        </span>
+      </a>
     </section>
   );
 }
-
-const HERO_FLOATER_POS = ['-right-6 top-[-4%]', 'left-[-3%] top-[52%]', 'right-[6%] bottom-[2%]', 'left-[30%] top-[-6%]'];
 
 /* ------------------------------------------------------------------ */
 /* Live numbers                                                        */
@@ -1399,7 +1583,7 @@ export function Landing() {
       </header>
 
       <main id="main">
-        <Hero onFindJobs={() => setTab('jobs')} />
+        <Hero onFindJobs={() => setTab('jobs')} onPick={setTab} />
         <LiveStats />
 
 

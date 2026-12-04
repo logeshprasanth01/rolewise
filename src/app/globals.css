@@ -760,3 +760,12 @@ html, body {
   mask-image: radial-gradient(ellipse 70% 60% at 70% 45%, #000 20%, transparent 75%);
 }
 @media (prefers-reduced-motion: reduce) { .rwl-beam::before, .rwl-beam::after { animation: none; } .rwl-fit-glow { transition: none; } }
+
+/* Hero: search results panel, 3D card arc, scroll cue */
+.rwl-results { opacity: 0; transform: translateY(-6px) scale(.98); transform-origin: top center; pointer-events: none; transition: opacity .2s cubic-bezier(.23,1,.32,1), transform .2s cubic-bezier(.23,1,.32,1); }
+.rwl-results-open { opacity: 1; transform: none; pointer-events: auto; }
+.rwl-arc { perspective: 1600px; transform-style: preserve-3d; }
+.rwl-arc-card { transform-style: preserve-3d; will-change: transform; }
+.rwl-scroll-dot { animation: rwl-scroll 1.8s cubic-bezier(.77,0,.175,1) infinite; }
+@keyframes rwl-scroll { 0% { transform: translateY(0); opacity: 1; } 70% { transform: translateY(12px); opacity: 0; } 100% { transform: translateY(0); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .rwl-scroll-dot { animation: none; } .rwl-results { transition: none; } }
