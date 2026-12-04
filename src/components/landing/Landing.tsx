@@ -619,7 +619,7 @@ function HeroSearch() {
           }}
           onBlur={() => setFocused(false)}
           autoComplete="off"
-          placeholder={focused ? 'Role, skill or company' : `Try “${typed}”`}
+          placeholder={focused || !typed ? 'Role, skill or company' : `Try “${typed}”`}
           className="min-w-0 flex-1 bg-transparent py-2.5 text-[16px] text-[#1A1714] placeholder:text-[#8A8178] focus:outline-none"
         />
         <button
