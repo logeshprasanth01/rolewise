@@ -317,7 +317,6 @@ export function MascotAssistant() {
         className={`relative flex h-[68px] w-[68px] ${appMobileHidden} items-center justify-center rounded-full border border-[#E6E0D7] bg-white shadow-[0_14px_34px_-12px_rgba(26,23,20,0.45)] transition-shadow hover:shadow-[0_18px_40px_-12px_rgba(26,23,20,0.55)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A1714] focus-visible:ring-offset-2`}
       >
         <Mascot size={52} animated={false} sound={false} />
-        {!open && <span className="absolute right-1 top-1 h-3 w-3 rounded-full border-2 border-white bg-[#6FA77F]" aria-hidden />}
       </button>
     </div>
   );

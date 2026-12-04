@@ -184,7 +184,7 @@ export default function RoleFitPage() {
           <div className="flex flex-col gap-[5px]">
             {[30, 30, 22].map((w, i) => (
               <div key={i} className="flex items-center gap-[5px]">
-                <span className="h-[5px] w-[5px] rounded-full bg-white" />
+                <span className="h-[5px] w-[5px] rounded-[1.5px] bg-white" />
                 <span className="h-[5px] rounded-full bg-white" style={{ width: w }} />
               </div>
             ))}
@@ -542,9 +542,9 @@ export default function RoleFitPage() {
                 <p className="mt-2 text-xs text-[#6B6259]">{hint}</p>
                 {items.length > 0 ? (
                   <ul className="mt-3 space-y-1.5">
-                    {items.map((t) => (
+                    {items.map((t, n) => (
                       <li key={t} className="flex gap-2 text-xs text-[#1A1714] leading-snug">
-                        <span className="mt-1.5 w-1.5 h-1.5 rounded-full shrink-0" style={{ background: tone.fg }} aria-hidden="true" />
+                        <span className="w-4 shrink-0 text-right font-semibold tabular-nums" style={{ color: tone.fg }} aria-hidden="true">{n + 1}.</span>
                         {t}
                       </li>
                     ))}

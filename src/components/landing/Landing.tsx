@@ -28,6 +28,10 @@ import {
   Search,
   Video,
   X,
+  CircleDashed,
+  HelpCircle,
+  XCircle,
+  PenLine,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { RolewiseLogo } from '@/components/brand/RolewiseLogo';
@@ -140,11 +144,11 @@ const TABS: {
 ];
 
 type Status = 'strong' | 'transferable' | 'evidence' | 'missing';
-const STATUS: Record<Status, { label: string; weight: number; color: string; chip: string }> = {
-  strong: { label: 'Strong match', weight: 1, color: '#6FA77F', chip: 'bg-[#6FA77F]/15 text-[#3F7A50]' },
-  transferable: { label: 'Related experience', weight: 0.6, color: '#D49A35', chip: 'bg-[#D49A35]/15 text-[#8A5F14]' },
-  evidence: { label: 'Needs evidence', weight: 0.3, color: '#A3A4AA', chip: 'bg-[#6B6259]/12 text-[#55575C]' },
-  missing: { label: 'Not shown', weight: 0, color: '#D97968', chip: 'bg-[#D97968]/15 text-[#A2483A]' },
+const STATUS: Record<Status, { label: string; weight: number; color: string; chip: string; icon: LucideIcon }> = {
+  strong: { label: 'Strong match', weight: 1, icon: CheckCircle2, color: '#6FA77F', chip: 'bg-[#6FA77F]/15 text-[#3F7A50]' },
+  transferable: { label: 'Related experience', weight: 0.6, icon: CircleDashed, color: '#D49A35', chip: 'bg-[#D49A35]/15 text-[#8A5F14]' },
+  evidence: { label: 'Needs evidence', weight: 0.3, icon: HelpCircle, color: '#A3A4AA', chip: 'bg-[#6B6259]/12 text-[#55575C]' },
+  missing: { label: 'Not shown', weight: 0, icon: XCircle, color: '#D97968', chip: 'bg-[#D97968]/15 text-[#A2483A]' },
 };
 const STATUS_ORDER: Status[] = ['strong', 'transferable', 'evidence', 'missing'];
 
@@ -310,7 +314,6 @@ function Eyebrow({ children, dark = false }: { children: React.ReactNode; dark?:
         dark ? 'border-white/15 bg-white/[0.06] text-white/75' : 'border-[#E6E0D7] bg-white text-[#5E554B]'
       }`}
     >
-      <span className="h-1.5 w-1.5 rounded-full bg-[#FFD84D]" aria-hidden />
       {children}
     </span>
   );
@@ -319,11 +322,8 @@ function Eyebrow({ children, dark = false }: { children: React.ReactNode; dark?:
 function BrowserFrame({ src, alt, eager = false }: { src: string; alt: string; eager?: boolean }) {
   return (
     <div className="relative overflow-hidden rounded-2xl border border-black/10 bg-[#FFFFFF] shadow-[0_40px_80px_-30px_rgba(26,23,20,0.45)]">
-      <div className="flex items-center gap-1.5 border-b border-[#E6E0D7] bg-[#FFFFFF] px-4 py-2.5" aria-hidden>
-        <span className="h-2.5 w-2.5 rounded-full bg-[#D97968]" />
-        <span className="h-2.5 w-2.5 rounded-full bg-[#D49A35]" />
-        <span className="h-2.5 w-2.5 rounded-full bg-[#6FA77F]" />
-        <span className="ml-3 h-5 max-w-[240px] flex-1 rounded-full bg-[#EDECE6]" />
+      <div className="flex items-center justify-center border-b border-[#E6E0D7] bg-[#FFFFFF] px-4 py-2.5" aria-hidden>
+        <span className="h-5 w-full max-w-[260px] rounded-md bg-[#EDECE6]" />
       </div>
       <img src={src} alt={alt} loading={eager ? 'eager' : 'lazy'} className="block aspect-[16/10] w-full object-cover object-top" />
     </div>
@@ -671,10 +671,6 @@ function HeroSearch() {
             {state.status === 'done' && (
               <>
                 <p className="flex flex-wrap items-center gap-x-2 text-[14px] text-[#5E554B]">
-                  <span className="relative flex h-2 w-2" aria-hidden>
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#6FA77F] opacity-60 motion-reduce:hidden" />
-                    <span className="relative inline-flex h-2 w-2 rounded-full bg-[#6FA77F]" />
-                  </span>
                   {state.total ? (
                     <>
                       <b className="text-[#1A1714] tabular-nums">{state.total.toLocaleString('en-IN')}</b>
@@ -902,12 +898,6 @@ function LiveStats() {
                   <span key={s.value} data-count={s.value}>{Math.round(s.value).toLocaleString('en-IN')}</span>
                   {s.suffix}
                 </span>
-                {s.live && (
-                  <span className="relative ml-1 flex h-2.5 w-2.5" title="Live">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#6FA77F] opacity-60 motion-reduce:hidden" />
-                    <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#6FA77F]" />
-                  </span>
-                )}
               </span>
               <span className="mt-2 block max-w-[220px] text-[14px] leading-snug text-[#5E554B]" aria-hidden>
                 {s.label}
@@ -1131,7 +1121,7 @@ function FitSimulator() {
           <dl className="mt-8 grid max-w-[480px] grid-cols-1 gap-3 min-[420px]:grid-cols-2">
             {STATUS_ORDER.map((s) => (
               <div key={s} className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3">
-                <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: STATUS[s].color }} aria-hidden />
+                {React.createElement(STATUS[s].icon, { className: 'h-[18px] w-[18px] shrink-0', style: { color: STATUS[s].color }, strokeWidth: 2.25, 'aria-hidden': true })}
                 <dt className="whitespace-nowrap text-[14px] text-white/80">{STATUS[s].label}</dt>
                 <dd className="ml-auto text-[14px] font-semibold tabular-nums">{Math.round(STATUS[s].weight * 100)}%</dd>
               </div>
@@ -1184,7 +1174,7 @@ function FitSimulator() {
                   aria-label={`${r.text}: ${STATUS[r.status].label}. Activate to change.`}
                   className="flex min-h-[56px] w-full items-center gap-3 rounded-2xl border border-[#E6E0D7] bg-white px-4 py-3 text-left transition hover:border-[#1A1714]/30 hover:shadow-[0_8px_20px_-12px_rgba(26,23,20,0.3)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A1714]"
                 >
-                  <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: STATUS[r.status].color }} aria-hidden />
+                  {React.createElement(STATUS[r.status].icon, { className: 'h-5 w-5 shrink-0', style: { color: STATUS[r.status].color }, strokeWidth: 2.25, 'aria-hidden': true })}
                   <span className="flex-1 text-[15px] font-medium">{r.text}</span>
                   <span className={`shrink-0 rounded-full px-2.5 py-1 text-[12px] font-semibold ${STATUS[r.status].chip}`}>
                     {STATUS[r.status].label}
@@ -1246,9 +1236,8 @@ function Practice() {
             className="aspect-[4/3] w-full rounded-[28px] bg-[#E9E7DF] object-cover"
           />
           <div className="absolute bottom-5 left-5 right-5 flex items-center gap-3 rounded-2xl border border-white/20 bg-[#1A1714]/85 px-4 py-3 text-white backdrop-blur sm:right-auto">
-            <span className="relative flex h-3 w-3" aria-hidden>
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#D97968] opacity-60 motion-reduce:hidden" />
-              <span className="relative inline-flex h-3 w-3 rounded-full bg-[#D97968]" />
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#D97968]" aria-hidden>
+              {mode === 'text' ? <PenLine className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
             </span>
             <p className="text-[14px]">
               {mode === 'text' ? 'Drafting' : 'Recording'}:{' '}

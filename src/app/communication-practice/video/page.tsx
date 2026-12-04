@@ -14,6 +14,7 @@ import {
   RefreshCw,
   Mic,
   ArrowRight,
+  Check,
 } from 'lucide-react';
 import { transcribeAudio, analyzeInterviewAnswer, RolewiseApiError } from '@/services/api';
 import { ProcessingDialog } from '@/components/ui/ProcessingDialog';
@@ -545,7 +546,7 @@ export default function VideoPracticePage() {
                 <ul className="space-y-1.5 text-xs sm:text-sm text-[#1A1714]">
                   {analysis.strengths.map((s, i) => (
                     <li key={i} className="flex items-start gap-2">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#6FA77F] mt-2 flex-shrink-0" />
+                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#3F7A52]" strokeWidth={2.75} aria-hidden="true" />
                       <span>{s}</span>
                     </li>
                   ))}
@@ -562,7 +563,7 @@ export default function VideoPracticePage() {
                 <ul className="space-y-1.5 text-xs sm:text-sm text-[#1A1714]">
                   {analysis.improvements.map((imp, i) => (
                     <li key={i} className="flex items-start gap-2">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#C58A2B] mt-2 flex-shrink-0" />
+                      <span className="w-4 shrink-0 text-right font-semibold tabular-nums text-[#C58A2B]" aria-hidden="true">{i + 1}.</span>
                       <span>{imp}</span>
                     </li>
                   ))}

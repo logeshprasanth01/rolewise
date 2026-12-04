@@ -3,16 +3,16 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowLeft, ArrowRight, AlertCircle, Check, Mic, Target } from 'lucide-react';
+import { ArrowLeft, ArrowRight, AlertCircle, Check, Mic, Target, SignalHigh, SignalMedium, SignalLow } from 'lucide-react';
 import { getPreparationItems, updatePreparationItemStatus } from '@/services/api';
 import { PreparationItem, Role } from '@/types/database';
 import { computeFitScore, fitBand, fitStatusKey, FIT_STATUS_META } from '@/lib/fit-score';
 
 const PRIORITY_RANK: Record<string, number> = { high: 0, medium: 1, low: 2 };
-const PRIORITY_META: Record<string, { label: string; dot: string }> = {
-  high: { label: 'High priority', dot: '#D97968' },
-  medium: { label: 'Medium priority', dot: '#D9A35B' },
-  low: { label: 'Low priority', dot: '#9A9086' },
+const PRIORITY_META: Record<string, { label: string; dot: string; icon: typeof SignalHigh }> = {
+  high: { label: 'High priority', dot: '#D97968', icon: SignalHigh },
+  medium: { label: 'Medium priority', dot: '#D9A35B', icon: SignalMedium },
+  low: { label: 'Low priority', dot: '#9A9086', icon: SignalLow },
 };
 // Gaps first inside the same priority.
 const FIT_RANK: Record<string, number> = { not_demonstrated: 0, investigation: 1, transferable: 2, strong: 3 };
@@ -225,7 +225,7 @@ export default function PreparationPage() {
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] font-medium">
                         <span className="inline-flex items-center gap-1.5 text-[#574F46]">
-                          <span className="h-1.5 w-1.5 rounded-full" style={{ background: pr.dot }} />
+                          <pr.icon className="h-3.5 w-3.5" style={{ color: pr.dot }} strokeWidth={2.5} aria-hidden="true" />
                           {pr.label}
                         </span>
                         {fit && (

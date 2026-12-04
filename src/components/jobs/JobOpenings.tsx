@@ -296,11 +296,7 @@ export function JobOpenings({ defaultQuery = '', title = 'Jobs to apply for', su
           </p>
         )}
         {feed?.updatedAt && (
-          <p className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] font-medium text-[#2F6B42]">
-            <span className="relative flex w-1.5 h-1.5" aria-hidden="true">
-              <span className="absolute inset-0 rounded-full bg-[#3E8E57] opacity-60 motion-safe:animate-ping" />
-              <span className="relative w-1.5 h-1.5 rounded-full bg-[#3E8E57]" />
-            </span>
+          <p className="mt-1.5 text-[11px] font-medium text-[#2F6B42]">
             {updatedLabel(feed.updatedAt)} · new jobs added every hour
           </p>
         )}
