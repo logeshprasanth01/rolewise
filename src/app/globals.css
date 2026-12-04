@@ -768,3 +768,8 @@ html, body {
 .rwl-scroll-dot { animation: rwl-scroll 1.8s cubic-bezier(.77,0,.175,1) infinite; }
 @keyframes rwl-scroll { 0% { transform: translateY(0); opacity: 1; } 70% { transform: translateY(12px); opacity: 0; } 100% { transform: translateY(0); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .rwl-scroll-dot { animation: none; } .rwl-results { transition: none; } }
+
+/* Hero icons: one staggered entrance after the headline */
+.rwl-icon-in { opacity: 0; animation: rwl-icon-in .7s cubic-bezier(.23,1,.32,1) both; }
+@keyframes rwl-icon-in { from { opacity: 0; transform: translateY(14px) scale(.85); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .rwl-icon-in { animation: none; opacity: 1; } }

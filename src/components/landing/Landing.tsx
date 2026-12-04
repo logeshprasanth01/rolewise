@@ -431,14 +431,21 @@ const HERO_CHIPS: { label: string; q: string }[] = [
   { label: 'Cybersecurity', q: 'Cybersecurity analyst' },
 ];
 
-/** 3D icons that sit in the empty space beside the hero text and drift up at different speeds as you scroll. */
-const HERO_ICONS: { icon: LucideIcon; tone: GlossyTone; shape: GlossyShape; size: number; pos: string; drift: number; spin: number; float: string; tilt: string }[] = [
-  { icon: Briefcase, tone: 'green', shape: 'squircle', size: 62, pos: 'left-[7%] top-[150px] hidden lg:block', drift: -160, spin: -14, float: '', tilt: 'rw-tilt-r' },
-  { icon: Video, tone: 'orange', shape: 'squircle', size: 60, pos: 'right-[7%] top-[175px] hidden lg:block', drift: -200, spin: 16, float: 'rwl-float-b', tilt: 'rw-tilt-l' },
-  { icon: Target, tone: 'coral', shape: 'squircle', size: 52, pos: 'left-[15%] top-[400px] hidden xl:block', drift: -110, spin: 18, float: 'rwl-float-c', tilt: 'rw-tilt-l' },
-  { icon: Mic, tone: 'ink', shape: 'hex', size: 58, pos: 'right-[15%] top-[420px] hidden xl:block', drift: -130, spin: -16, float: '', tilt: '' },
-  { icon: ListChecks, tone: 'green', shape: 'squircle', size: 48, pos: 'left-[4%] top-[640px] hidden 2xl:block', drift: -240, spin: 12, float: 'rwl-float-b', tilt: 'rw-tilt-r' },
-  { icon: MessageSquare, tone: 'ink', shape: 'hex', size: 50, pos: 'right-[22%] top-[104px] hidden 2xl:block', drift: -260, spin: -12, float: 'rwl-float-c', tilt: 'rw-tilt-l' },
+/**
+ * Four 3D icons framing the hero text as two mirrored pairs: a wider pair beside the
+ * headline, a narrower pair beside the search, so they follow the shape of the copy.
+ * Jobs on the left, practice on the right. Tones alternate diagonally for balance.
+ */
+const HERO_ICONS: { icon: LucideIcon; tone: GlossyTone; shape: GlossyShape; side: -1 | 1; row: 0 | 1 }[] = [
+  { icon: Briefcase, tone: 'green', shape: 'squircle', side: -1, row: 0 },
+  { icon: Mic, tone: 'ink', shape: 'squircle', side: 1, row: 0 },
+  { icon: Search, tone: 'ink', shape: 'squircle', side: -1, row: 1 },
+  { icon: Target, tone: 'green', shape: 'squircle', side: 1, row: 1 },
+];
+// Per row: vertical position, distance of the icon centre from the page centre, size, scroll drift.
+const HERO_ICON_ROWS = [
+  { top: 168, dx: 'min(472px, 44vw)', size: 68, drift: -150 },
+  { top: 404, dx: 'min(432px, 40vw)', size: 56, drift: -100 },
 ];
 
 function HeroIcons() {
@@ -450,10 +457,14 @@ function HeroIcons() {
     gsap.registerPlugin(ScrollTrigger);
     const mm = gsap.matchMedia();
     mm.add('(min-width: 1024px) and (prefers-reduced-motion: no-preference)', () => {
+      // Mirrored pairs move together: up, slightly outward, turning away from the centre.
       gsap.utils.toArray<HTMLElement>('[data-hero-icon]', root).forEach((el) => {
+        const side = Number(el.dataset.side);
+        const row = HERO_ICON_ROWS[Number(el.dataset.row)];
         gsap.to(el, {
-          y: Number(el.dataset.drift),
-          rotation: Number(el.dataset.spin),
+          y: row.drift,
+          x: side * 36,
+          rotation: side * 10,
           ease: 'none',
           scrollTrigger: { trigger: hero, start: 'top top', end: 'bottom top', scrub: 0.8 },
         });
@@ -463,14 +474,29 @@ function HeroIcons() {
   }, []);
 
   return (
-    <div ref={rootRef} className="pointer-events-none absolute inset-0 z-0" aria-hidden>
-      {HERO_ICONS.map((f, i) => (
-        <div key={i} data-hero-icon data-drift={f.drift} data-spin={f.spin} className={`absolute ${f.pos}`}>
-          <div className={`rwl-float ${f.float}`}>
-            <GlossyIcon icon={f.icon} tone={f.tone} shape={f.shape} size={f.size} className={f.tilt} />
+    <div ref={rootRef} className="pointer-events-none absolute inset-0 z-0 hidden lg:block" aria-hidden>
+      {HERO_ICONS.map((f, i) => {
+        const row = HERO_ICON_ROWS[f.row];
+        return (
+          <div
+            key={i}
+            data-hero-icon
+            data-side={f.side}
+            data-row={f.row}
+            className="absolute"
+            style={{
+              top: row.top,
+              left: `calc(50% + ${f.side} * ${row.dx} - ${row.size / 2}px)`,
+            }}
+          >
+            <div className="rwl-icon-in" style={{ animationDelay: `${640 + f.row * 140}ms` }}>
+              <div className="rwl-float" style={{ animationDuration: '6s', animationDelay: `${f.row * -3}s` }}>
+                <GlossyIcon icon={f.icon} tone={f.tone} shape={f.shape} size={row.size} className={f.side < 0 ? 'rw-tilt-l' : 'rw-tilt-r'} />
+              </div>
+            </div>
           </div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }
