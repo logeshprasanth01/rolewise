@@ -15,10 +15,14 @@ import {
   CheckCircle2,
   AlertCircle,
   Loader2,
-  KeyRound,
-  ArrowLeft,
+  ShieldCheck,
+  MailCheck,
+  Clock,
 } from 'lucide-react';
 import { authRedirectUrl } from '@/lib/auth-redirect';
+import { OtpInput } from './OtpInput';
+
+const OTP_DIGITS = 4;
 import { checkEmailFormat } from '@/lib/email-check';
 import { getSupabaseClient } from '@/lib/supabase/client';
 import type { Provider } from '@supabase/supabase-js';
@@ -38,11 +42,13 @@ const rememberReturning = () => {
 };
 
 export const AuthView: React.FC = () => {
-  const { signIn, signUp, verifyEmailCode, resendConfirmation } = useAuth();
+  const { signIn, startSignUp, verifyEmailCode, resendConfirmation } = useAuth();
   // Set after sign-up (or a sign-in to an unconfirmed account): show the "check your inbox" step.
   const [verifyEmail, setVerifyEmail] = useState<string | null>(null);
   const [code, setCode] = useState('');
-  const [showCode, setShowCode] = useState(false);
+  const [verifyMethod, setVerifyMethod] = useState<'code' | 'link'>('code');
+  const [codeError, setCodeError] = useState<string | null>(null);
+  const [codeNotice, setCodeNotice] = useState<string | null>(null);
   const [resendIn, setResendIn] = useState(0);
   useEffect(() => {
     if (resendIn <= 0) return;
@@ -160,12 +166,12 @@ export const AuthView: React.FC = () => {
 
     try {
       if (mode === 'signin') {
-        const { error } = await signIn(email.trim(), password);
+        const { error } = await signIn(fmt.email, password);
         if (error && /not confirmed/i.test(error.message || '')) {
-          // Account exists but the email was never confirmed: let them finish with the code.
-          setVerifyEmail(email.trim().toLowerCase());
-          setErrorMessage(null);
-          setSuccessMessage('Please confirm your email first. Tap the link in the email we sent, or resend it below.');
+          // Account exists but was never confirmed: send a fresh code and open the code step.
+          const sent = await resendConfirmation(fmt.email);
+          openVerify(fmt.email, sent.method ?? 'code', sent.retryIn ?? 45);
+          setCodeNotice(sent.error ? null : 'Confirm your email to sign in. We just sent you a new code.');
         } else if (error) {
           setErrorMessage(error.message || 'Invalid login credentials. Please check your email and password.');
         } else {
@@ -174,46 +180,19 @@ export const AuthView: React.FC = () => {
           playUiSound('success');
         }
       } else {
-        // Server check: the domain must actually receive email.
-        try {
-          const res = await fetch('/api/auth/check-email', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email: fmt.email }),
-          });
-          const check = (await res.json()) as { ok: boolean; reason?: string };
-          if (res.ok && !check.ok) {
-            setErrorMessage(check.reason || 'Please use a real email address.');
-            return;
-          }
-        } catch {
-          // Check unavailable: the confirmation code below still proves the inbox is real.
-        }
-
-        const { data, error } = await signUp(fmt.email, password, fullName.trim());
-        if (error) {
-          const msg = error.message || '';
-          setErrorMessage(
-            /rate limit|too many/i.test(msg)
-              ? 'Too many sign-up emails were sent just now. Please wait a few minutes and try again.'
-              : /invalid/i.test(msg) && /email/i.test(msg)
-              ? 'That email address can’t be used. Please use your real email.'
-              : msg || 'Could not create account. Please try again.'
-          );
-        } else if (data?.user && data.user.identities?.length === 0) {
-          // Supabase hides whether an email is registered; an empty identity list means it already is.
+        const result = await startSignUp(fmt.email, password, fullName.trim());
+        if (result.status === 'verify') {
+          openVerify(fmt.email, result.method, result.retryIn);
+          playUiSound('success');
+        } else if (result.status === 'exists') {
           setErrorMessage('An account with this email already exists. Please sign in instead.');
           setMode('signin');
-        } else if (data?.session) {
+        } else if (result.status === 'signed_in') {
           rememberReturning();
           setSuccessMessage('Account created! Entering workspace...');
           playUiSound('success');
         } else {
-          // Email confirmation required: no sign-in until the code or link is used.
-          setVerifyEmail(fmt.email);
-          setResendIn(45);
-          setSuccessMessage(`Almost done! We sent a confirmation email to ${fmt.email}.`);
-          playUiSound('success');
+          setErrorMessage(result.message);
         }
       }
     } catch (err: unknown) {
@@ -224,45 +203,56 @@ export const AuthView: React.FC = () => {
     }
   };
 
-  const handleVerify = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!verifyEmail) return;
-    const digits = code.replace(/\D/g, '');
-    if (digits.length < 6) {
-      setErrorMessage('Enter the 6-digit code from the email.');
+  function openVerify(address: string, method: 'code' | 'link', retryIn: number) {
+    setVerifyEmail(address);
+    setVerifyMethod(method);
+    setResendIn(retryIn);
+    setCode('');
+    setCodeError(null);
+    setCodeNotice(null);
+    setErrorMessage(null);
+    setSuccessMessage(null);
+  }
+
+  function closeVerify() {
+    setVerifyEmail(null);
+    setCode('');
+    setCodeError(null);
+    setCodeNotice(null);
+  }
+
+  const submitCode = async (value: string) => {
+    if (!verifyEmail || isLoading) return;
+    if (value.length < OTP_DIGITS) {
+      setCodeError(`Enter all ${OTP_DIGITS} digits from the email.`);
       return;
     }
     setIsLoading(true);
-    setErrorMessage(null);
-    const { error } = await verifyEmailCode(verifyEmail, digits);
+    setCodeError(null);
+    const { error } = await verifyEmailCode(verifyEmail, value, password || undefined);
     setIsLoading(false);
     if (error) {
-      setErrorMessage(
-        /expired|invalid/i.test(error.message || '')
-          ? 'That code is wrong or has expired. Check the latest email or tap Resend email.'
-          : error.message || 'Could not confirm your email. Please try again.'
-      );
+      setCodeError(error.message || 'Could not confirm your email. Please try again.');
+      setCode('');
       return;
     }
     rememberReturning();
-    setSuccessMessage('Email confirmed! Entering workspace...');
+    setCodeNotice('Email confirmed. Taking you in...');
     playUiSound('success');
   };
 
   const handleResend = async () => {
     if (!verifyEmail || resendIn > 0) return;
-    setErrorMessage(null);
-    const { error } = await resendConfirmation(verifyEmail);
+    setCodeError(null);
+    const { error, retryIn, method } = await resendConfirmation(verifyEmail);
+    if (retryIn) setResendIn(retryIn);
+    if (method) setVerifyMethod(method);
     if (error) {
-      setErrorMessage(
-        /rate limit|too many|seconds/i.test(error.message || '')
-          ? 'Please wait a minute before asking for another email.'
-          : error.message || 'Could not resend the code.'
-      );
+      setCodeError(error.message || 'Could not send a new code.');
       return;
     }
-    setResendIn(60);
-    setSuccessMessage(`We sent a new confirmation email to ${verifyEmail}.`);
+    setCode('');
+    setCodeNotice(method === 'link' ? 'New email sent.' : 'New code sent. Check your inbox.');
   };
 
   const [socialLoading, setSocialLoading] = useState<'Google' | 'LinkedIn' | null>(null);
@@ -392,15 +382,15 @@ export const AuthView: React.FC = () => {
           <Link href="/welcome" aria-label="Rolewise home" className="block w-[140px] lg:hidden">
             <RolewiseLogo />
           </Link>
+          {!verifyEmail && (
+          <>
           {/* Header */}
           <div className="space-y-1.5">
             <h2 className="text-2xl sm:text-3xl font-bold text-[#1A1714] tracking-tight">
-              {verifyEmail ? 'Check your inbox' : mode === 'signin' ? 'Welcome back' : 'Create your account'}
+              {mode === 'signin' ? 'Welcome back' : 'Create your account'}
             </h2>
             <p className="text-sm text-[#6B6259]">
-              {verifyEmail
-                ? 'One last step: confirm your email so we know it’s really yours.'
-                : mode === 'signin'
+              {mode === 'signin'
                 ? 'Sign in to continue preparing.'
                 : 'Paste a job description and see what to prepare, then practise the interview out loud. Free during early access.'}
             </p>
@@ -421,102 +411,152 @@ export const AuthView: React.FC = () => {
             </div>
           )}
 
+          </>
+          )}
+
           {verifyEmail ? (
-            <form onSubmit={handleVerify} className="space-y-4" aria-label="Confirm your email">
-              <div className="rounded-xl border border-[#E6E0D7] bg-white p-4 space-y-3">
-                <div className="flex items-start gap-3">
-                  <Mail className="w-5 h-5 text-[#1A1714] shrink-0 mt-0.5" aria-hidden />
-                  <div className="space-y-1 text-sm text-[#3B342D]">
-                    <p>
-                      Open the email sent to <span className="font-semibold text-[#1A1714] break-all">{verifyEmail}</span> and tap{' '}
-                      <span className="font-semibold text-[#1A1714]">Confirm email address</span>.
-                    </p>
-                    <p className="text-xs text-[#6B6259]">It can take a minute to arrive. Check your spam or promotions folder too.</p>
-                  </div>
+            <section aria-labelledby="rw-verify-title" className="space-y-7">
+              <div className="space-y-4">
+                <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#FFF4CC]">
+                  {verifyMethod === 'code' ? (
+                    <ShieldCheck className="h-7 w-7 text-[#1A1714]" aria-hidden />
+                  ) : (
+                    <MailCheck className="h-7 w-7 text-[#1A1714]" aria-hidden />
+                  )}
+                </div>
+                <div className="space-y-2">
+                  <h2 id="rw-verify-title" className="text-2xl sm:text-3xl font-bold text-[#1A1714] tracking-tight">
+                    {verifyMethod === 'code' ? 'Enter your code' : 'Confirm your email'}
+                  </h2>
+                  <p className="text-sm leading-relaxed text-[#6B6259]">
+                    {verifyMethod === 'code' ? `We sent a ${OTP_DIGITS}-digit code to` : 'We sent a confirmation link to'}
+                    <span className="block font-semibold text-[#1A1714] [overflow-wrap:anywhere]">{verifyEmail}</span>
+                    <button
+                      type="button"
+                      onClick={closeVerify}
+                      className="font-semibold text-[#1A1714] underline underline-offset-2 hover:text-[#3B342D]"
+                    >
+                      Change email
+                    </button>
+                  </p>
                 </div>
               </div>
 
-              <button
-                data-ui-sound="click"
-                type="button"
-                onClick={() => {
-                  setEmail(verifyEmail);
-                  setVerifyEmail(null);
-                  setShowCode(false);
-                  setCode('');
-                  setMode('signin');
-                  setSuccessMessage('Email confirmed? Sign in with your password.');
-                  setErrorMessage(null);
-                }}
-                className="w-full touch-target h-12 rounded-xl bg-[#FFD84D] hover:bg-[#E7C43E] text-[#1A1714] text-sm font-semibold transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer"
-              >
-                I’ve confirmed, sign me in
-              </button>
-
-              {showCode ? (
-                <div className="space-y-2">
-                  <label htmlFor="rw-verify-code" className="text-xs font-semibold text-[#1A1714]">
-                    Code from the email
-                  </label>
-                  <div className="flex gap-2">
-                    <div className="relative flex-1">
-                      <KeyRound className="w-4 h-4 text-[#6B6259] absolute left-3.5 top-1/2 -translate-y-1/2 z-10 pointer-events-none" aria-hidden />
-                      <input
-                        id="rw-verify-code"
-                        inputMode="numeric"
-                        autoComplete="one-time-code"
-                        maxLength={8}
-                        value={code}
-                        onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 8))}
-                        placeholder="6-digit code"
-                        autoFocus
-                        className="rw-input w-full pl-10 pr-3.5 py-3 rounded-xl border border-[#E6E0D7] text-sm tracking-[0.3em] text-[#1A1714] placeholder:tracking-normal placeholder:text-[#9A9086] focus:outline-none focus:ring-2 focus:ring-[#1A1714]/20 focus:border-[#1A1714] transition-all bg-white"
-                      />
-                    </div>
-                    <button
-                      type="submit"
-                      disabled={isLoading}
-                      className="touch-target h-[46px] px-4 rounded-xl bg-[#1A1714] text-white text-sm font-semibold hover:bg-[#3B342D] disabled:opacity-60"
-                    >
-                      {isLoading ? 'Checking...' : 'Confirm'}
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setShowCode(true)}
-                  className="text-xs font-medium text-[#6B6259] hover:text-[#1A1714] hover:underline"
+              {verifyMethod === 'code' ? (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void submitCode(code);
+                  }}
+                  className="space-y-5"
                 >
-                  Got a code in the email instead? Enter it here
-                </button>
+                  <div className="space-y-2.5">
+                    <OtpInput
+                      length={OTP_DIGITS}
+                      value={code}
+                      onChange={(v) => {
+                        setCode(v);
+                        if (codeError) setCodeError(null);
+                      }}
+                      onComplete={(v) => void submitCode(v)}
+                      error={Boolean(codeError)}
+                      disabled={isLoading}
+                    />
+                    <div aria-live="polite" className="min-h-[20px]">
+                      {codeError ? (
+                        <p className="flex items-start gap-1.5 text-[13px] text-[#A4493A]">
+                          <AlertCircle className="mt-[2px] h-3.5 w-3.5 shrink-0" aria-hidden />
+                          {codeError}
+                        </p>
+                      ) : codeNotice ? (
+                        <p className="flex items-start gap-1.5 text-[13px] text-[#3F7A52]">
+                          <CheckCircle2 className="mt-[2px] h-3.5 w-3.5 shrink-0" aria-hidden />
+                          {codeNotice}
+                        </p>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <button
+                    data-ui-sound="click"
+                    type="submit"
+                    disabled={isLoading || code.length < OTP_DIGITS}
+                    className="w-full touch-target h-12 rounded-xl bg-[#FFD84D] hover:bg-[#E7C43E] text-[#1A1714] text-sm font-semibold transition-all shadow-sm flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    {isLoading ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                        Verifying...
+                      </>
+                    ) : (
+                      'Verify and continue'
+                    )}
+                  </button>
+                </form>
+              ) : (
+                <div className="space-y-4">
+                  <ol className="space-y-3 rounded-2xl border border-[#E6E0D7] bg-white p-4 text-sm text-[#3B342D]">
+                    {['Open the email from Rolewise', 'Tap “Confirm email address”', 'Come back here and sign in'].map((step, i) => (
+                      <li key={step} className="flex items-center gap-3">
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#FFF4CC] text-xs font-bold text-[#1A1714]">
+                          {i + 1}
+                        </span>
+                        {step}
+                      </li>
+                    ))}
+                  </ol>
+                  {codeNotice && (
+                    <p className="flex items-start gap-1.5 text-[13px] text-[#3F7A52]" aria-live="polite">
+                      <CheckCircle2 className="mt-[2px] h-3.5 w-3.5 shrink-0" aria-hidden />
+                      {codeNotice}
+                    </p>
+                  )}
+                  {codeError && (
+                    <p className="flex items-start gap-1.5 text-[13px] text-[#A4493A]" aria-live="polite">
+                      <AlertCircle className="mt-[2px] h-3.5 w-3.5 shrink-0" aria-hidden />
+                      {codeError}
+                    </p>
+                  )}
+                  <button
+                    data-ui-sound="click"
+                    type="button"
+                    onClick={() => {
+                      const address = verifyEmail;
+                      closeVerify();
+                      setEmail(address);
+                      setMode('signin');
+                      setSuccessMessage('Confirmed your email? Sign in with your password.');
+                    }}
+                    className="w-full touch-target h-12 rounded-xl bg-[#FFD84D] hover:bg-[#E7C43E] text-[#1A1714] text-sm font-semibold transition-all shadow-sm cursor-pointer"
+                  >
+                    I’ve confirmed, sign me in
+                  </button>
+                </div>
               )}
 
-              <div className="flex items-center justify-between text-xs pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setVerifyEmail(null);
-                    setShowCode(false);
-                    setCode('');
-                    setSuccessMessage(null);
-                    setErrorMessage(null);
-                  }}
-                  className="inline-flex items-center gap-1 text-[#6B6259] hover:text-[#1A1714]"
-                >
-                  <ArrowLeft className="w-3.5 h-3.5" aria-hidden />
-                  Use a different email
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleResend()}
-                  disabled={resendIn > 0}
-                  className="font-semibold text-[#1A1714] hover:underline disabled:text-[#9A9086] disabled:no-underline"
-                >
-                  {resendIn > 0 ? `Resend email in ${resendIn}s` : 'Resend email'}
-                </button>
+              <div className="space-y-3 border-t border-[#E6E0D7] pt-5 text-center">
+                <p className="text-sm text-[#6B6259]">
+                  Didn’t get it?{' '}
+                  {resendIn > 0 ? (
+                    <span className="font-medium text-[#9A9086]">
+                      Resend in 0:{String(resendIn).padStart(2, '0')}
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => void handleResend()}
+                      className="font-semibold text-[#1A1714] underline underline-offset-2 hover:text-[#3B342D]"
+                    >
+                      {verifyMethod === 'code' ? 'Resend code' : 'Resend email'}
+                    </button>
+                  )}
+                </p>
+                <p className="text-xs leading-relaxed text-[#9A9086]">
+                  <Clock className="mr-1 inline-block h-3.5 w-3.5 -translate-y-px align-middle" aria-hidden />
+                  {verifyMethod === 'code' ? 'The code expires in 10 minutes. ' : ''}Check spam or promotions too.
+                </p>
               </div>
-            </form>
+            </section>
           ) : (
           <>
           {/* Form */}

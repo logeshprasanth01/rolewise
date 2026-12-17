@@ -14,14 +14,27 @@ interface AuthContextType {
   signIn: (email: string, password?: string) => Promise<{ data?: { user?: User | null; session?: Session | null } | null; error: Error | null }>;
   signUp: (email: string, password?: string, fullName?: string) => Promise<{ data?: { user?: User | null; session?: Session | null } | null; error: Error | null }>;
   signOut: () => Promise<void>;
-  verifyEmailCode: (email: string, code: string) => Promise<{ error: Error | null }>;
-  resendConfirmation: (email: string) => Promise<{ error: Error | null }>;
+  startSignUp: (email: string, password: string, fullName: string) => Promise<SignUpOutcome>;
+  verifyEmailCode: (email: string, code: string, password?: string) => Promise<{ error: Error | null }>;
+  resendConfirmation: (email: string) => Promise<{ error: Error | null; retryIn?: number; method?: 'code' | 'link' }>;
   updateProfile: (updates: { fullName?: string; email?: string; avatarUrl?: string | null }) => Promise<{ user?: User | null; error: Error | null }>;
   openAuthModal: (mode?: 'signin' | 'signup' | unknown) => void;
   closeAuthModal: () => void;
   isAuthModalOpen: boolean;
   authModalMode: 'signin' | 'signup';
   setAuthModalMode: (mode: 'signin' | 'signup') => void;
+}
+
+export type SignUpOutcome =
+  | { status: 'verify'; retryIn: number; method: 'code' | 'link' }
+  | { status: 'exists' }
+  | { status: 'signed_in' }
+  | { status: 'error'; message: string };
+
+async function postJson(url: string, body: unknown) {
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  return { res, data };
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -175,22 +188,62 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  /** Confirms a new account with the 6-digit code from the confirmation email, which signs the user in. */
-  const verifyEmailCode = async (email: string, code: string) => {
+  /**
+   * Sign-up with Rolewise's own 4-digit email code. Falls back to Supabase's own confirmation email
+   * when the email service isn't set up yet.
+   */
+  const startSignUp = async (email: string, password: string, fullName: string): Promise<SignUpOutcome> => {
+    try {
+      const { res, data } = await postJson('/api/auth/signup', { email, password, fullName });
+      if (res.status === 503 && data.error === 'mail_not_configured') {
+        const { data: sb, error } = await signUp(email, password, fullName);
+        if (error) return { status: 'error', message: error.message || 'Could not create account.' };
+        if (sb?.user && sb.user.identities?.length === 0) return { status: 'exists' };
+        if (sb?.session) return { status: 'signed_in' };
+        return { status: 'verify', retryIn: 45, method: 'link' };
+      }
+      if (data.status === 'verify') return { status: 'verify', retryIn: Number(data.retryIn) || 45, method: 'code' };
+      if (data.status === 'exists') return { status: 'exists' };
+      return { status: 'error', message: String(data.reason || 'Could not create account. Please try again.') };
+    } catch {
+      return { status: 'error', message: 'Network error. Please check your connection and try again.' };
+    }
+  };
+
+  /** Confirms the account with the emailed code, then signs in with the password. */
+  const verifyEmailCode = async (email: string, code: string, password?: string) => {
     const supabase = getSupabaseClient();
-    const { data, error } = await supabase.auth.verifyOtp({ email, token: code.trim(), type: 'signup' });
-    if (!error && data?.user) await syncUserProfile(data.user).catch(() => undefined);
-    return { error: error ?? null };
+    try {
+      const { res, data } = await postJson('/api/auth/verify-code', { email, code, password });
+      if (!res.ok || !data.ok) return { error: new Error(String(data.reason || 'Could not confirm your email.')) };
+      if (password) {
+        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) return { error };
+      }
+      return { error: null };
+    } catch {
+      return { error: new Error('Network error. Please try again.') };
+    }
   };
 
   const resendConfirmation = async (email: string) => {
-    const supabase = getSupabaseClient();
-    const { error } = await supabase.auth.resend({
-      type: 'signup',
-      email,
-      options: { emailRedirectTo: authRedirectUrl() },
-    });
-    return { error: error ?? null };
+    try {
+      const { res, data } = await postJson('/api/auth/send-code', { email });
+      if (res.status === 503 && data.error === 'mail_not_configured') {
+        const { error } = await getSupabaseClient().auth.resend({
+          type: 'signup',
+          email,
+          options: { emailRedirectTo: authRedirectUrl() },
+        });
+        return { error: error ?? null, retryIn: 60, method: 'link' as const };
+      }
+      if (!res.ok || data.ok === false) {
+        return { error: new Error(String(data.reason || 'Could not send the code.')), retryIn: Number(data.retryIn) || undefined };
+      }
+      return { error: null, retryIn: Number(data.retryIn) || 45, method: 'code' as const };
+    } catch {
+      return { error: new Error('Network error. Please try again.') };
+    }
   };
 
   const signOut = async () => {
@@ -233,6 +286,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         signIn,
         signUp,
         signOut,
+        startSignUp,
         verifyEmailCode,
         resendConfirmation,
         updateProfile,
