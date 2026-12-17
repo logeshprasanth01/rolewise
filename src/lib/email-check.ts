@@ -53,6 +53,17 @@ export function checkEmailFormat(raw: string): EmailCheck {
   const tld = domain.split('.').pop() || '';
   if (tld.length < 2 || /\d/.test(tld)) return { ok: false, reason: 'That email domain doesn’t look right.' };
 
+  const local = email.split('@')[0];
+  const [base, ...tagParts] = local.split('+');
+  // No empty "+" tags (name+@…), and no address that starts or ends with a symbol.
+  if (/^[.+_-]|[.+_-]$/.test(local) || (tagParts.length > 0 && !tagParts.join('+')) || tagParts.length > 1) {
+    return { ok: false, reason: 'That email address isn’t valid. Please check it and try again.' };
+  }
+  // Gmail usernames: 6 to 30 letters, numbers or dots, starting and ending with a letter or number.
+  if ((domain === 'gmail.com' || domain === 'googlemail.com') && !/^[a-z0-9](?:\.?[a-z0-9]){5,29}$/.test(base)) {
+    return { ok: false, reason: 'That isn’t a valid Gmail address. Please check it and try again.' };
+  }
+
   if (TYPO_FIXES[domain]) {
     const fixed = `${email.split('@')[0]}@${TYPO_FIXES[domain]}`;
     return { ok: false, reason: `Did you mean ${fixed}?`, suggestion: fixed };
