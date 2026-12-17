@@ -15,7 +15,11 @@ import {
   CheckCircle2,
   AlertCircle,
   Loader2,
+  KeyRound,
+  ArrowLeft,
 } from 'lucide-react';
+import { authRedirectUrl } from '@/lib/auth-redirect';
+import { checkEmailFormat } from '@/lib/email-check';
 import { getSupabaseClient } from '@/lib/supabase/client';
 import type { Provider } from '@supabase/supabase-js';
 import { useAuth } from '@/context/AuthContext';
@@ -34,7 +38,16 @@ const rememberReturning = () => {
 };
 
 export const AuthView: React.FC = () => {
-  const { signIn, signUp } = useAuth();
+  const { signIn, signUp, verifyEmailCode, resendConfirmation } = useAuth();
+  // Set after sign-up (or a sign-in to an unconfirmed account): show the "check your inbox" step.
+  const [verifyEmail, setVerifyEmail] = useState<string | null>(null);
+  const [code, setCode] = useState('');
+  const [resendIn, setResendIn] = useState(0);
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const t = window.setTimeout(() => setResendIn((n) => n - 1), 1000);
+    return () => window.clearTimeout(t);
+  }, [resendIn]);
 
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const glowHostRef = useRef<HTMLDivElement>(null);
@@ -125,8 +138,14 @@ export const AuthView: React.FC = () => {
     setErrorMessage(null);
     setSuccessMessage(null);
 
-    if (!email || !email.includes('@')) {
-      setErrorMessage('Please enter a valid email address.');
+    const fmt = checkEmailFormat(email);
+    if (!fmt.ok) {
+      setErrorMessage(fmt.reason);
+      if (fmt.suggestion) setEmail(fmt.suggestion);
+      return;
+    }
+    if (mode === 'signup' && fullName.trim().length < 2) {
+      setErrorMessage('Please enter your full name.');
       return;
     }
     if (!password || password.length < 6) {
@@ -139,7 +158,12 @@ export const AuthView: React.FC = () => {
     try {
       if (mode === 'signin') {
         const { error } = await signIn(email.trim(), password);
-        if (error) {
+        if (error && /not confirmed/i.test(error.message || '')) {
+          // Account exists but the email was never confirmed: let them finish with the code.
+          setVerifyEmail(email.trim().toLowerCase());
+          setErrorMessage(null);
+          setSuccessMessage('Please confirm your email first. Enter the code from our email, or tap Resend code.');
+        } else if (error) {
           setErrorMessage(error.message || 'Invalid login credentials. Please check your email and password.');
         } else {
           rememberReturning();
@@ -147,23 +171,46 @@ export const AuthView: React.FC = () => {
           playUiSound('success');
         }
       } else {
-        const { data, error } = await signUp(email.trim(), password, fullName.trim() || undefined);
+        // Server check: the domain must actually receive email.
+        try {
+          const res = await fetch('/api/auth/check-email', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: fmt.email }),
+          });
+          const check = (await res.json()) as { ok: boolean; reason?: string };
+          if (res.ok && !check.ok) {
+            setErrorMessage(check.reason || 'Please use a real email address.');
+            return;
+          }
+        } catch {
+          // Check unavailable: the confirmation code below still proves the inbox is real.
+        }
+
+        const { data, error } = await signUp(fmt.email, password, fullName.trim());
         if (error) {
-          setErrorMessage(error.message || 'Could not create account. Please try again.');
+          const msg = error.message || '';
+          setErrorMessage(
+            /rate limit|too many/i.test(msg)
+              ? 'Too many sign-up emails were sent just now. Please wait a few minutes and try again.'
+              : /invalid/i.test(msg) && /email/i.test(msg)
+              ? 'That email address can’t be used. Please use your real email.'
+              : msg || 'Could not create account. Please try again.'
+          );
+        } else if (data?.user && data.user.identities?.length === 0) {
+          // Supabase hides whether an email is registered; an empty identity list means it already is.
+          setErrorMessage('An account with this email already exists. Please sign in instead.');
+          setMode('signin');
         } else if (data?.session) {
           rememberReturning();
           setSuccessMessage('Account created! Entering workspace...');
           playUiSound('success');
         } else {
-          // If Supabase didn't issue an immediate session, attempt signIn
-          const { error: signInErr } = await signIn(email.trim(), password);
-          if (signInErr) {
-            setSuccessMessage('Account created! Please check your email to verify your account, or sign in.');
-            playUiSound('success');
-          } else {
-            rememberReturning();
-            setSuccessMessage('Account created! Entering workspace...');
-          }
+          // Email confirmation required: no sign-in until the code or link is used.
+          setVerifyEmail(fmt.email);
+          setResendIn(45);
+          setSuccessMessage(`We sent a 6-digit code to ${fmt.email}. Enter it below, or tap the link in the email.`);
+          playUiSound('success');
         }
       }
     } catch (err: unknown) {
@@ -172,6 +219,47 @@ export const AuthView: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleVerify = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!verifyEmail) return;
+    const digits = code.replace(/\D/g, '');
+    if (digits.length < 6) {
+      setErrorMessage('Enter the 6-digit code from the email.');
+      return;
+    }
+    setIsLoading(true);
+    setErrorMessage(null);
+    const { error } = await verifyEmailCode(verifyEmail, digits);
+    setIsLoading(false);
+    if (error) {
+      setErrorMessage(
+        /expired|invalid/i.test(error.message || '')
+          ? 'That code is wrong or has expired. Check the latest email or tap Resend code.'
+          : error.message || 'Could not confirm your email. Please try again.'
+      );
+      return;
+    }
+    rememberReturning();
+    setSuccessMessage('Email confirmed! Entering workspace...');
+    playUiSound('success');
+  };
+
+  const handleResend = async () => {
+    if (!verifyEmail || resendIn > 0) return;
+    setErrorMessage(null);
+    const { error } = await resendConfirmation(verifyEmail);
+    if (error) {
+      setErrorMessage(
+        /rate limit|too many|seconds/i.test(error.message || '')
+          ? 'Please wait a minute before asking for another code.'
+          : error.message || 'Could not resend the code.'
+      );
+      return;
+    }
+    setResendIn(60);
+    setSuccessMessage(`New code sent to ${verifyEmail}.`);
   };
 
   const [socialLoading, setSocialLoading] = useState<'Google' | 'LinkedIn' | null>(null);
@@ -183,10 +271,8 @@ export const AuthView: React.FC = () => {
     setErrorMessage(null);
     setSuccessMessage(null);
 
-    const callbackUrl =
-      typeof window !== 'undefined'
-        ? `${window.location.origin}/auth/callback`
-        : '/auth/callback';
+    // Always the public site (never a Vercel-protected URL), so new users don't hit Vercel's login.
+    const callbackUrl = authRedirectUrl();
 
     try {
       const supabase = getSupabaseClient();
@@ -306,10 +392,12 @@ export const AuthView: React.FC = () => {
           {/* Header */}
           <div className="space-y-1.5">
             <h2 className="text-2xl sm:text-3xl font-bold text-[#1A1714] tracking-tight">
-              {mode === 'signin' ? 'Welcome back' : 'Create your account'}
+              {verifyEmail ? 'Check your inbox' : mode === 'signin' ? 'Welcome back' : 'Create your account'}
             </h2>
             <p className="text-sm text-[#6B6259]">
-              {mode === 'signin'
+              {verifyEmail
+                ? 'Enter the code we emailed you to finish creating your account.'
+                : mode === 'signin'
                 ? 'Sign in to continue preparing.'
                 : 'Paste a job description and see what to prepare, then practise the interview out loud. Free during early access.'}
             </p>
@@ -330,13 +418,71 @@ export const AuthView: React.FC = () => {
             </div>
           )}
 
+          {verifyEmail ? (
+            <form onSubmit={handleVerify} className="space-y-4" aria-label="Confirm your email">
+              <div className="space-y-1.5">
+                <label htmlFor="rw-verify-code" className="text-xs font-semibold text-[#1A1714]">
+                  6-digit code
+                </label>
+                <div className="relative">
+                  <KeyRound className="w-4 h-4 text-[#6B6259] absolute left-3.5 top-1/2 -translate-y-1/2 z-10 pointer-events-none" aria-hidden />
+                  <input
+                    id="rw-verify-code"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={8}
+                    value={code}
+                    onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 8))}
+                    placeholder="Enter the code from your email"
+                    autoFocus
+                    className="rw-input w-full pl-10 pr-3.5 py-3 rounded-xl border border-[#E6E0D7] text-sm tracking-[0.3em] text-[#1A1714] placeholder:tracking-normal placeholder:text-[#9A9086] focus:outline-none focus:ring-2 focus:ring-[#1A1714]/20 focus:border-[#1A1714] transition-all bg-white"
+                  />
+                </div>
+                <p className="text-xs text-[#6B6259]">
+                  Sent to <span className="font-semibold text-[#1A1714]">{verifyEmail}</span>. Check spam if you can’t see it.
+                </p>
+              </div>
+              <button
+                data-ui-sound="click"
+                type="submit"
+                disabled={isLoading}
+                className="w-full touch-target h-12 rounded-xl bg-[#FFD84D] hover:bg-[#E7C43E] text-[#1A1714] text-sm font-semibold transition-all shadow-sm flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
+              >
+                {isLoading ? 'Confirming...' : 'Confirm email'}
+              </button>
+              <div className="flex items-center justify-between text-xs">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setVerifyEmail(null);
+                    setCode('');
+                    setSuccessMessage(null);
+                    setErrorMessage(null);
+                  }}
+                  className="inline-flex items-center gap-1 text-[#6B6259] hover:text-[#1A1714]"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" aria-hidden />
+                  Use a different email
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleResend()}
+                  disabled={resendIn > 0}
+                  className="font-semibold text-[#1A1714] hover:underline disabled:text-[#9A9086] disabled:no-underline"
+                >
+                  {resendIn > 0 ? `Resend code in ${resendIn}s` : 'Resend code'}
+                </button>
+              </div>
+            </form>
+          ) : (
+          <>
           {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-4">
             {mode === 'signup' && (
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-[#1A1714]">Full Name</label>
                 <div className="relative">
-                  <User className="w-4 h-4 text-[#6B6259] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <User className="w-4 h-4 text-[#6B6259] absolute left-3.5 top-1/2 -translate-y-1/2 z-10 pointer-events-none" aria-hidden />
                   <input
                     type="text"
                     required
@@ -352,7 +498,7 @@ export const AuthView: React.FC = () => {
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-[#1A1714]">Email</label>
               <div className="relative">
-                <Mail className="w-4 h-4 text-[#6B6259] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Mail className="w-4 h-4 text-[#6B6259] absolute left-3.5 top-1/2 -translate-y-1/2 z-10 pointer-events-none" aria-hidden />
                 <input
                   type="email"
                   required
@@ -367,7 +513,7 @@ export const AuthView: React.FC = () => {
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-[#1A1714]">Password</label>
               <div className="relative">
-                <Lock className="w-4 h-4 text-[#6B6259] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Lock className="w-4 h-4 text-[#6B6259] absolute left-3.5 top-1/2 -translate-y-1/2 z-10 pointer-events-none" aria-hidden />
                 <input
                   type={showPassword ? 'text' : 'password'}
                   required
@@ -525,6 +671,9 @@ export const AuthView: React.FC = () => {
               </p>
             )}
           </div>
+
+          </>
+          )}
 
           {/* Terms Notice */}
           <p className="text-[11px] text-[#9A9086] text-center leading-relaxed">

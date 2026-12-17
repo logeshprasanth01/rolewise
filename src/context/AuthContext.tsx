@@ -4,6 +4,7 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import { Session, User } from '@supabase/supabase-js';
 import { getSupabaseClient } from '@/lib/supabase/client';
 import { syncUserProfile } from '@/services/api';
+import { authRedirectUrl } from '@/lib/auth-redirect';
 
 interface AuthContextType {
   user: User | null;
@@ -13,6 +14,8 @@ interface AuthContextType {
   signIn: (email: string, password?: string) => Promise<{ data?: { user?: User | null; session?: Session | null } | null; error: Error | null }>;
   signUp: (email: string, password?: string, fullName?: string) => Promise<{ data?: { user?: User | null; session?: Session | null } | null; error: Error | null }>;
   signOut: () => Promise<void>;
+  verifyEmailCode: (email: string, code: string) => Promise<{ error: Error | null }>;
+  resendConfirmation: (email: string) => Promise<{ error: Error | null }>;
   updateProfile: (updates: { fullName?: string; email?: string; avatarUrl?: string | null }) => Promise<{ user?: User | null; error: Error | null }>;
   openAuthModal: (mode?: 'signin' | 'signup' | unknown) => void;
   closeAuthModal: () => void;
@@ -99,7 +102,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const { data, error } = await supabase.auth.signInWithOtp({
           email,
           options: {
-            emailRedirectTo: typeof window !== 'undefined' ? `${window.location.origin}/auth/callback` : undefined,
+            emailRedirectTo: authRedirectUrl(),
           },
         });
         return { data, error };
@@ -120,14 +123,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         email,
         password: password ?? '',
         options: {
+          // The confirmation email links back to the public site, never a protected Vercel URL.
+          emailRedirectTo: authRedirectUrl(),
           data: {
             full_name: fullName || 'User',
           },
         },
       });
 
-      // Create profile in public.profiles using authenticated user ID
-      if (data?.user) {
+      // Create the profile only once the email is confirmed and a session exists.
+      if (data?.user && data.session) {
         try {
           await syncUserProfile(data.user);
         } catch (profileErr: unknown) {
@@ -170,6 +175,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  /** Confirms a new account with the 6-digit code from the confirmation email, which signs the user in. */
+  const verifyEmailCode = async (email: string, code: string) => {
+    const supabase = getSupabaseClient();
+    const { data, error } = await supabase.auth.verifyOtp({ email, token: code.trim(), type: 'signup' });
+    if (!error && data?.user) await syncUserProfile(data.user).catch(() => undefined);
+    return { error: error ?? null };
+  };
+
+  const resendConfirmation = async (email: string) => {
+    const supabase = getSupabaseClient();
+    const { error } = await supabase.auth.resend({
+      type: 'signup',
+      email,
+      options: { emailRedirectTo: authRedirectUrl() },
+    });
+    return { error: error ?? null };
+  };
+
   const signOut = async () => {
     if (typeof window !== 'undefined') {
       localStorage.removeItem('rolewise_demo_user');
@@ -210,6 +233,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         signIn,
         signUp,
         signOut,
+        verifyEmailCode,
+        resendConfirmation,
         updateProfile,
         openAuthModal,
         closeAuthModal: () => setIsAuthModalOpen(false),

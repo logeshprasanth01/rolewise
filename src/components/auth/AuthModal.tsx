@@ -412,7 +412,7 @@ export const AuthModal: React.FC = () => {
                     Email address
                   </label>
                   <div className="relative">
-                    <Mail className="w-4 h-4 text-[#A0968A] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Mail className="w-4 h-4 text-[#A0968A] absolute left-3.5 top-1/2 -translate-y-1/2 z-10 pointer-events-none" />
                     <input
                       type="email"
                       required
@@ -437,7 +437,7 @@ export const AuthModal: React.FC = () => {
                     </button>
                   </div>
                   <div className="relative">
-                    <Lock className="w-4 h-4 text-[#A0968A] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Lock className="w-4 h-4 text-[#A0968A] absolute left-3.5 top-1/2 -translate-y-1/2 z-10 pointer-events-none" />
                     <input
                       type="password"
                       required
@@ -482,7 +482,7 @@ export const AuthModal: React.FC = () => {
                     Full name
                   </label>
                   <div className="relative">
-                    <User className="w-4 h-4 text-[#A0968A] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <User className="w-4 h-4 text-[#A0968A] absolute left-3.5 top-1/2 -translate-y-1/2 z-10 pointer-events-none" />
                     <input
                       type="text"
                       required
@@ -500,7 +500,7 @@ export const AuthModal: React.FC = () => {
                     Email address
                   </label>
                   <div className="relative">
-                    <Mail className="w-4 h-4 text-[#A0968A] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Mail className="w-4 h-4 text-[#A0968A] absolute left-3.5 top-1/2 -translate-y-1/2 z-10 pointer-events-none" />
                     <input
                       type="email"
                       required
@@ -517,7 +517,7 @@ export const AuthModal: React.FC = () => {
                     Password
                   </label>
                   <div className="relative">
-                    <Lock className="w-4 h-4 text-[#A0968A] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Lock className="w-4 h-4 text-[#A0968A] absolute left-3.5 top-1/2 -translate-y-1/2 z-10 pointer-events-none" />
                     <input
                       type="password"
                       required
