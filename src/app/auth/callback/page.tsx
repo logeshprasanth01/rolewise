@@ -20,8 +20,16 @@ function AuthCallbackContent() {
 
       const url = new URL(window.location.href);
       const code = url.searchParams.get('code');
-      const errorParam = url.searchParams.get('error');
-      const errorDesc = url.searchParams.get('error_description');
+      const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+      const errorParam = url.searchParams.get('error') || hash.get('error');
+      const errorDesc = url.searchParams.get('error_description') || hash.get('error_description');
+      const errorCode = url.searchParams.get('error_code') || hash.get('error_code');
+
+      // An old or already-used email confirmation link.
+      if (errorCode === 'otp_expired' || /expired|invalid/i.test(errorDesc || '')) {
+        if (!isCancelled) router.replace('/auth?error=link_expired');
+        return;
+      }
 
       // Check if OAuth provider returned an error or user cancelled
       if (errorParam) {

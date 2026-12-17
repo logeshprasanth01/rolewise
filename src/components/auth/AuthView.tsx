@@ -42,6 +42,7 @@ export const AuthView: React.FC = () => {
   // Set after sign-up (or a sign-in to an unconfirmed account): show the "check your inbox" step.
   const [verifyEmail, setVerifyEmail] = useState<string | null>(null);
   const [code, setCode] = useState('');
+  const [showCode, setShowCode] = useState(false);
   const [resendIn, setResendIn] = useState(0);
   useEffect(() => {
     if (resendIn <= 0) return;
@@ -118,6 +119,8 @@ export const AuthView: React.FC = () => {
           errDesc?.toLowerCase().includes('cancel')
         ) {
           return 'Sign-in was cancelled. Please try again when ready.';
+        } else if (err === 'link_expired') {
+          return 'That confirmation link has expired or was already used. Sign in to get a new one.';
         } else if (err === 'google_failed') {
           return 'Google sign-in could not be completed. Please try again.';
         } else if (err === 'linkedin_failed') {
@@ -162,7 +165,7 @@ export const AuthView: React.FC = () => {
           // Account exists but the email was never confirmed: let them finish with the code.
           setVerifyEmail(email.trim().toLowerCase());
           setErrorMessage(null);
-          setSuccessMessage('Please confirm your email first. Enter the code from our email, or tap Resend code.');
+          setSuccessMessage('Please confirm your email first. Tap the link in the email we sent, or resend it below.');
         } else if (error) {
           setErrorMessage(error.message || 'Invalid login credentials. Please check your email and password.');
         } else {
@@ -209,7 +212,7 @@ export const AuthView: React.FC = () => {
           // Email confirmation required: no sign-in until the code or link is used.
           setVerifyEmail(fmt.email);
           setResendIn(45);
-          setSuccessMessage(`We sent a 6-digit code to ${fmt.email}. Enter it below, or tap the link in the email.`);
+          setSuccessMessage(`Almost done! We sent a confirmation email to ${fmt.email}.`);
           playUiSound('success');
         }
       }
@@ -236,7 +239,7 @@ export const AuthView: React.FC = () => {
     if (error) {
       setErrorMessage(
         /expired|invalid/i.test(error.message || '')
-          ? 'That code is wrong or has expired. Check the latest email or tap Resend code.'
+          ? 'That code is wrong or has expired. Check the latest email or tap Resend email.'
           : error.message || 'Could not confirm your email. Please try again.'
       );
       return;
@@ -253,13 +256,13 @@ export const AuthView: React.FC = () => {
     if (error) {
       setErrorMessage(
         /rate limit|too many|seconds/i.test(error.message || '')
-          ? 'Please wait a minute before asking for another code.'
+          ? 'Please wait a minute before asking for another email.'
           : error.message || 'Could not resend the code.'
       );
       return;
     }
     setResendIn(60);
-    setSuccessMessage(`New code sent to ${verifyEmail}.`);
+    setSuccessMessage(`We sent a new confirmation email to ${verifyEmail}.`);
   };
 
   const [socialLoading, setSocialLoading] = useState<'Google' | 'LinkedIn' | null>(null);
@@ -396,7 +399,7 @@ export const AuthView: React.FC = () => {
             </h2>
             <p className="text-sm text-[#6B6259]">
               {verifyEmail
-                ? 'Enter the code we emailed you to finish creating your account.'
+                ? 'One last step: confirm your email so we know it’s really yours.'
                 : mode === 'signin'
                 ? 'Sign in to continue preparing.'
                 : 'Paste a job description and see what to prepare, then practise the interview out loud. Free during early access.'}
@@ -420,41 +423,81 @@ export const AuthView: React.FC = () => {
 
           {verifyEmail ? (
             <form onSubmit={handleVerify} className="space-y-4" aria-label="Confirm your email">
-              <div className="space-y-1.5">
-                <label htmlFor="rw-verify-code" className="text-xs font-semibold text-[#1A1714]">
-                  6-digit code
-                </label>
-                <div className="relative">
-                  <KeyRound className="w-4 h-4 text-[#6B6259] absolute left-3.5 top-1/2 -translate-y-1/2 z-10 pointer-events-none" aria-hidden />
-                  <input
-                    id="rw-verify-code"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    maxLength={8}
-                    value={code}
-                    onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 8))}
-                    placeholder="Enter the code from your email"
-                    autoFocus
-                    className="rw-input w-full pl-10 pr-3.5 py-3 rounded-xl border border-[#E6E0D7] text-sm tracking-[0.3em] text-[#1A1714] placeholder:tracking-normal placeholder:text-[#9A9086] focus:outline-none focus:ring-2 focus:ring-[#1A1714]/20 focus:border-[#1A1714] transition-all bg-white"
-                  />
+              <div className="rounded-xl border border-[#E6E0D7] bg-white p-4 space-y-3">
+                <div className="flex items-start gap-3">
+                  <Mail className="w-5 h-5 text-[#1A1714] shrink-0 mt-0.5" aria-hidden />
+                  <div className="space-y-1 text-sm text-[#3B342D]">
+                    <p>
+                      Open the email sent to <span className="font-semibold text-[#1A1714] break-all">{verifyEmail}</span> and tap{' '}
+                      <span className="font-semibold text-[#1A1714]">Confirm email address</span>.
+                    </p>
+                    <p className="text-xs text-[#6B6259]">It can take a minute to arrive. Check your spam or promotions folder too.</p>
+                  </div>
                 </div>
-                <p className="text-xs text-[#6B6259]">
-                  Sent to <span className="font-semibold text-[#1A1714]">{verifyEmail}</span>. Check spam if you can’t see it.
-                </p>
               </div>
+
               <button
                 data-ui-sound="click"
-                type="submit"
-                disabled={isLoading}
-                className="w-full touch-target h-12 rounded-xl bg-[#FFD84D] hover:bg-[#E7C43E] text-[#1A1714] text-sm font-semibold transition-all shadow-sm flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
+                type="button"
+                onClick={() => {
+                  setEmail(verifyEmail);
+                  setVerifyEmail(null);
+                  setShowCode(false);
+                  setCode('');
+                  setMode('signin');
+                  setSuccessMessage('Email confirmed? Sign in with your password.');
+                  setErrorMessage(null);
+                }}
+                className="w-full touch-target h-12 rounded-xl bg-[#FFD84D] hover:bg-[#E7C43E] text-[#1A1714] text-sm font-semibold transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer"
               >
-                {isLoading ? 'Confirming...' : 'Confirm email'}
+                I’ve confirmed, sign me in
               </button>
-              <div className="flex items-center justify-between text-xs">
+
+              {showCode ? (
+                <div className="space-y-2">
+                  <label htmlFor="rw-verify-code" className="text-xs font-semibold text-[#1A1714]">
+                    Code from the email
+                  </label>
+                  <div className="flex gap-2">
+                    <div className="relative flex-1">
+                      <KeyRound className="w-4 h-4 text-[#6B6259] absolute left-3.5 top-1/2 -translate-y-1/2 z-10 pointer-events-none" aria-hidden />
+                      <input
+                        id="rw-verify-code"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        maxLength={8}
+                        value={code}
+                        onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 8))}
+                        placeholder="6-digit code"
+                        autoFocus
+                        className="rw-input w-full pl-10 pr-3.5 py-3 rounded-xl border border-[#E6E0D7] text-sm tracking-[0.3em] text-[#1A1714] placeholder:tracking-normal placeholder:text-[#9A9086] focus:outline-none focus:ring-2 focus:ring-[#1A1714]/20 focus:border-[#1A1714] transition-all bg-white"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={isLoading}
+                      className="touch-target h-[46px] px-4 rounded-xl bg-[#1A1714] text-white text-sm font-semibold hover:bg-[#3B342D] disabled:opacity-60"
+                    >
+                      {isLoading ? 'Checking...' : 'Confirm'}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setShowCode(true)}
+                  className="text-xs font-medium text-[#6B6259] hover:text-[#1A1714] hover:underline"
+                >
+                  Got a code in the email instead? Enter it here
+                </button>
+              )}
+
+              <div className="flex items-center justify-between text-xs pt-1">
                 <button
                   type="button"
                   onClick={() => {
                     setVerifyEmail(null);
+                    setShowCode(false);
                     setCode('');
                     setSuccessMessage(null);
                     setErrorMessage(null);
@@ -470,7 +513,7 @@ export const AuthView: React.FC = () => {
                   disabled={resendIn > 0}
                   className="font-semibold text-[#1A1714] hover:underline disabled:text-[#9A9086] disabled:no-underline"
                 >
-                  {resendIn > 0 ? `Resend code in ${resendIn}s` : 'Resend code'}
+                  {resendIn > 0 ? `Resend email in ${resendIn}s` : 'Resend email'}
                 </button>
               </div>
             </form>
