@@ -3,13 +3,36 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ArrowUp, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowUp, BookOpen, Briefcase, Check, FileText, Search, Volume2, VolumeX, X } from 'lucide-react';
 import { Mascot } from '@/components/brand/Mascot';
 import { matchHelp, SUGGESTIONS, type HelpLink } from '@/lib/assistant-kb';
 import { isMascotSoundOn, playMascotSound, setMascotSoundOn } from '@/lib/mascot-sound';
 import { ROWI_OPEN_EVENT } from '@/lib/rowi-events';
+import { useAuth } from '@/context/AuthContext';
 
-type ChatMsg = { role: 'user' | 'assistant'; content: string; link?: HelpLink; offerTopics?: boolean };
+type Source = { type: 'help' | 'guide' | 'resume' | 'job'; title: string; link: string | null };
+type PendingAction = { tool: string; args: Record<string, string>; summary: string };
+type ActionState = 'pending' | 'working' | 'done' | 'cancelled';
+
+type ChatMsg = {
+  role: 'user' | 'assistant';
+  content: string;
+  link?: HelpLink;
+  offerTopics?: boolean;
+  steps?: string[];
+  sources?: Source[];
+  action?: PendingAction;
+  actionState?: ActionState;
+};
+
+const PERSONAL_SUGGESTIONS = [
+  'Which job should I prepare for first?',
+  'What are my biggest gaps for my latest job?',
+  'Help me answer "tell me about yourself" using my resume',
+  'Any follow-ups due this week?',
+];
+
+const SOURCE_ICON = { help: BookOpen, guide: BookOpen, resume: FileText, job: Briefcase } as const;
 
 const GREETING: ChatMsg = {
   role: 'assistant',
@@ -21,6 +44,8 @@ const FALLBACK =
 
 export function MascotAssistant() {
   const pathname = usePathname() || '/';
+  const { session } = useAuth();
+  const token = session?.access_token;
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState<ChatMsg[]>([GREETING]);
   const [input, setInput] = useState('');
@@ -132,19 +157,53 @@ export function MascotAssistant() {
     playMascotSound('send');
 
     const local = matchHelp(q);
+    const turns = history.filter((m) => m !== GREETING).map(({ role, content }) => ({ role, content }));
     let reply: ChatMsg | null = null;
+
+    // 1. Rowi agent: searches guides, the user's resume and jobs, and can propose tracker changes.
     try {
-      const res = await fetch('/api/assistant', {
+      const res = await fetch('/api/rowi/agent', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: history.filter((m) => m !== GREETING).map(({ role, content }) => ({ role, content })) }),
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ messages: turns, page: pathname }),
       });
       if (res.ok) {
-        const data = (await res.json()) as { reply?: string };
-        if (data.reply) reply = { role: 'assistant', content: data.reply, link: local?.link };
+        const data = (await res.json()) as {
+          reply?: string;
+          steps?: string[];
+          sources?: Source[];
+          pendingAction?: PendingAction | null;
+        };
+        if (data.reply) {
+          reply = {
+            role: 'assistant',
+            content: data.reply,
+            steps: data.steps,
+            sources: data.sources,
+            action: data.pendingAction ?? undefined,
+            actionState: data.pendingAction ? 'pending' : undefined,
+          };
+        }
       }
     } catch {
-      // fall back to built-in help below
+      // fall through to the simple assistant
+    }
+
+    // 2. Simple assistant (no tools), if the agent is unavailable.
+    if (!reply) {
+      try {
+        const res = await fetch('/api/assistant', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ messages: turns }),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as { reply?: string };
+          if (data.reply) reply = { role: 'assistant', content: data.reply, link: local?.link };
+        }
+      } catch {
+        // fall back to built-in help below
+      }
     }
     if (!reply) {
       await new Promise((r) => setTimeout(r, 450)); // a beat so the reply doesn't feel abrupt
@@ -157,11 +216,51 @@ export function MascotAssistant() {
     playMascotSound('reply');
   }
 
+  const setActionState = (index: number, actionState: ActionState) =>
+    setMsgs((m) => m.map((x, i) => (i === index ? { ...x, actionState } : x)));
+
+  async function confirmAction(index: number) {
+    const action = msgs[index]?.action;
+    if (!action || busy) return;
+    setActionState(index, 'working');
+    setBusy(true);
+    let reply: ChatMsg = { role: 'assistant', content: "That change couldn't be saved. Please try again." };
+    let ok = false;
+    try {
+      const res = await fetch('/api/rowi/agent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ confirm: { tool: action.tool, args: action.args } }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { reply?: string; link?: string };
+      ok = res.ok;
+      if (data.reply) {
+        reply = {
+          role: 'assistant',
+          content: data.reply,
+          link: ok && data.link ? { label: 'Take a look', href: data.link } : undefined,
+        };
+      }
+    } catch {
+      // keep the default message
+    }
+    setActionState(index, ok ? 'done' : 'pending');
+    setMsgs((m) => [...m, reply]);
+    setBusy(false);
+    playMascotSound('reply');
+  }
+
+  function cancelAction(index: number) {
+    setActionState(index, 'cancelled');
+    setMsgs((m) => [...m, { role: 'assistant', content: 'No problem, I left it as it is.' }]);
+  }
+
   useEffect(() => {
     askRef.current = (q: string) => void ask(q);
   });
 
   const showSuggestions = !busy && (msgs.length === 1 || Boolean(msgs[msgs.length - 1]?.offerTopics));
+  const suggestions = token ? [...PERSONAL_SUGGESTIONS, ...SUGGESTIONS.slice(0, 2)] : SUGGESTIONS;
 
   return (
     <div className={`fixed right-4 z-[70] sm:right-6 ${offset}`}>
@@ -206,7 +305,67 @@ export function MascotAssistant() {
                     <Mascot size={26} track={false} animated={false} interactive={false} />
                   </span>
                   <div className="max-w-[82%] rounded-2xl rounded-bl-md border border-[#E6E0D7] bg-white px-3.5 py-2.5 text-[14px] leading-relaxed">
+                    {m.steps && m.steps.length > 0 && (
+                      <p className="mb-1.5 flex items-start gap-1.5 text-[12px] leading-snug text-[#6B6259]">
+                        <Search className="mt-[2px] h-3 w-3 shrink-0" aria-hidden />
+                        <span>{m.steps.join(', ')}</span>
+                      </p>
+                    )}
                     <p className="whitespace-pre-wrap">{m.content}</p>
+                    {m.action && (
+                      <div className="mt-2.5 rounded-xl border border-[#E6E0D7] bg-[#FAF8F4] p-2.5">
+                        <p className="text-[13px] font-medium text-[#1A1714]">{m.action.summary}</p>
+                        {m.actionState === 'pending' || m.actionState === 'working' ? (
+                          <div className="mt-2 flex gap-2">
+                            <button
+                              type="button"
+                              onClick={() => void confirmAction(i)}
+                              disabled={busy}
+                              className="inline-flex min-h-[32px] items-center gap-1 rounded-full bg-[#1A1714] px-3 text-[13px] font-semibold text-white hover:bg-[#3B342D] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D]"
+                            >
+                              <Check className="h-3.5 w-3.5" aria-hidden />
+                              {m.actionState === 'working' ? 'Saving…' : 'Confirm'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => cancelAction(i)}
+                              disabled={busy}
+                              className="inline-flex min-h-[32px] items-center rounded-full border border-[#E6E0D7] bg-white px-3 text-[13px] font-medium text-[#3B342D] hover:border-[#1A1714]/40 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A1714]"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <p className="mt-1 text-[12px] text-[#6B6259]">
+                            {m.actionState === 'done' ? 'Confirmed' : 'Cancelled'}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                    {m.sources && m.sources.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Sources Rowi used">
+                        {m.sources.map((s) => {
+                          const Icon = SOURCE_ICON[s.type] ?? BookOpen;
+                          const chip = (
+                            <>
+                              <Icon className="h-3 w-3 shrink-0" aria-hidden />
+                              <span className="truncate">{s.title}</span>
+                            </>
+                          );
+                          const cls =
+                            'inline-flex max-w-full min-h-[26px] items-center gap-1 rounded-full border border-[#E6E0D7] bg-[#FAF8F4] px-2.5 text-[12px] text-[#3B342D]';
+                          return s.link ? (
+                            <Link key={s.title} href={s.link} onClick={() => setOpen(false)} className={`${cls} hover:border-[#1A1714]/40`}>
+                              {chip}
+                            </Link>
+                          ) : (
+                            <span key={s.title} className={cls}>
+                              {chip}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
                     {m.link && (
                       <Link
                         href={m.link.href}
@@ -238,7 +397,7 @@ export function MascotAssistant() {
             )}
             {showSuggestions && (
               <div className="flex flex-wrap gap-2 pt-1">
-                {SUGGESTIONS.map((s) => (
+                {suggestions.map((s) => (
                   <button
                     key={s}
                     type="button"

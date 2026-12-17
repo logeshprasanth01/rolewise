@@ -1,0 +1,32 @@
+{
+  "retrieval": [
+    { "q": "how do I structure an answer about a time I handled conflict", "expect": "guide:star-method" },
+    { "q": "what should I say when they ask me to introduce myself", "expect": "guide:tell-me-about-yourself" },
+    { "q": "what is a good answer for my biggest weakness", "expect": "guide:weakness-question" },
+    { "q": "why do you want to join our company", "expect": "guide:why-this-company" },
+    { "q": "what should I ask at the end of the interview", "expect": "guide:questions-to-ask" },
+    { "q": "my video call interview is tomorrow, any setup tips", "expect": "guide:online-interview" },
+    { "q": "they asked my expected CTC, what do I say", "expect": "guide:salary-discussion" },
+    { "q": "should I send a thank you email after the interview", "expect": "guide:follow-up-after-interview" },
+    { "q": "I don't have one of the required skills in the JD", "expect": "guide:handling-gaps" },
+    { "q": "how do I make my CV match the job posting keywords", "expect": "guide:resume-tailoring" },
+    { "q": "I get very anxious and blank out in interviews", "expect": "guide:nerves" },
+    { "q": "how is my fit percentage worked out", "expect": "help:fit" },
+    { "q": "my scanned resume pdf is not uploading", "expect": "help:resume" },
+    { "q": "does Rolewise cost anything", "expect": "help:pricing" },
+    { "q": "does voice practice work on Safari", "expect": "help:voice" },
+    { "q": "where can I see openings to apply to", "expect": "help:find-jobs" },
+    { "q": "how do I track my follow up reminders", "expect": "help:tracker" },
+    { "q": "can I prepare for two different jobs at once", "expect": "help:multiple" }
+  ],
+  "routing": [
+    { "q": "How should I answer a 'tell me about a time you failed' question?", "signedIn": true, "expect": ["search_rolewise_knowledge"] },
+    { "q": "Which of my jobs has the best fit score?", "signedIn": true, "expect": ["list_my_jobs"] },
+    { "q": "Do I have any follow-ups due this week?", "signedIn": true, "expect": ["list_my_jobs"] },
+    { "q": "What projects on my resume show leadership?", "signedIn": true, "expect": ["search_my_resume_and_jobs"] },
+    { "q": "Mark my latest job as applied", "signedIn": true, "expect": ["list_my_jobs"] },
+    { "q": "What are my gaps for my latest job?", "signedIn": true, "expect": ["list_my_jobs", "get_job_fit_and_prep"] },
+    { "q": "Is Rolewise free?", "signedIn": false, "expect": ["search_rolewise_knowledge", null] },
+    { "q": "What's the capital of France?", "signedIn": false, "expect": [null] }
+  ]
+}
