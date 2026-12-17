@@ -5,7 +5,24 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { computeFitScore, fitBand } from '@/lib/fit-score';
-import { searchChunks, syncUserDocs, type RetrievedChunk } from './rag';
+import { knowledgeDocs, searchChunks, syncDocs, syncUserDocs, type RetrievedChunk } from './rag';
+import { serviceClient } from './server-clients';
+
+let knowledgeChecked = false;
+/** First use on a fresh database: load the shared guides once (needs the service role key). */
+async function ensureKnowledgeSeeded(supabase: SupabaseClient) {
+  if (knowledgeChecked) return;
+  const { count } = await supabase
+    .from('rowi_chunks')
+    .select('id', { count: 'exact', head: true })
+    .is('user_id', null);
+  if (!count) {
+    const admin = serviceClient();
+    if (!admin) return;
+    await syncDocs(admin, null, knowledgeDocs(), ['help', 'guide']);
+  }
+  knowledgeChecked = true;
+}
 
 export const APPLICATION_STATUSES = ['saved', 'applied', 'screening', 'interview', 'offer', 'rejected', 'withdrawn'] as const;
 export const PREP_STATUSES = ['not_started', 'in_progress', 'completed'] as const;
@@ -193,6 +210,7 @@ export async function runReadTool(name: string, rawArgs: Record<string, unknown>
     case 'search_rolewise_knowledge': {
       const query = str(rawArgs.query);
       if (!query) return { result: { error: 'query is required' }, step: 'Searched help' };
+      await ensureKnowledgeSeeded(supabase);
       const chunks = await searchChunks(supabase, query, { types: ['help', 'guide'], k: 5 });
       return {
         result: chunks.length ? { passages: passages(chunks) } : { passages: [], note: 'Nothing relevant found.' },
