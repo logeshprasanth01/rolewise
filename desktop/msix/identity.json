@@ -1,0 +1,7 @@
+{
+  "_help": "Copy these three values from Partner Center: Apps and games > Rolewise > Product management > Product identity.",
+  "name": "PASTE_Package/Identity/Name",
+  "publisher": "PASTE_Package/Identity/Publisher (starts with CN=)",
+  "publisherDisplayName": "PASTE_Package/Properties/PublisherDisplayName",
+  "version": "1.0.0.0"
+}

@@ -1,0 +1,70 @@
+# Builds the Microsoft Store package (MSIX) of the Rolewise desktop app.
+# The Store signs MSIX packages itself, so no code-signing certificate is needed.
+# Before the first run, fill desktop/msix/identity.json with the values from Partner Center.
+# Run it from the Actions tab (Run workflow); download "Rolewise-msix" from the finished run.
+name: Microsoft Store package
+
+on:
+  workflow_dispatch:
+
+jobs:
+  msix:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the Partner Center identity is filled in
+        shell: pwsh
+        run: |
+          $id = Get-Content desktop/msix/identity.json -Raw | ConvertFrom-Json
+          if ($id.name -like 'PASTE*' -or $id.publisher -notlike 'CN=*' -or $id.publisherDisplayName -like 'PASTE*') {
+            Write-Error 'Fill desktop/msix/identity.json with the three values from Partner Center > Product identity first.'
+            exit 1
+          }
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri -> target
+
+      - name: Build the Rolewise app
+        working-directory: desktop
+        run: |
+          npm ci
+          npx tauri build --no-bundle
+
+      - name: Assemble the package folder
+        shell: pwsh
+        run: |
+          $id = Get-Content desktop/msix/identity.json -Raw | ConvertFrom-Json
+          $out = 'msix-root'
+          New-Item -ItemType Directory -Force "$out/Assets" | Out-Null
+          $exe = @('desktop/src-tauri/target/release/rolewise-desktop.exe','desktop/src-tauri/target/release/Rolewise.exe') | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $exe) { Write-Error 'Built app not found in target/release'; Get-ChildItem desktop/src-tauri/target/release; exit 1 }
+          Copy-Item $exe "$out/Rolewise.exe"
+          foreach ($f in 'Square44x44Logo.png','Square150x150Logo.png','Square310x310Logo.png','StoreLogo.png') {
+            Copy-Item "desktop/src-tauri/icons/$f" "$out/Assets/$f"
+          }
+          $m = Get-Content desktop/msix/AppxManifest.xml -Raw
+          $m = $m.Replace('__NAME__', $id.name).Replace('__PUBLISHER_DISPLAY_NAME__', [System.Security.SecurityElement]::Escape($id.publisherDisplayName))
+          $m = $m.Replace('__PUBLISHER__', [System.Security.SecurityElement]::Escape($id.publisher)).Replace('__VERSION__', $id.version)
+          Set-Content -Path "$out/AppxManifest.xml" -Value $m -Encoding UTF8
+          Get-ChildItem -Recurse $out | Select-Object FullName
+
+      - name: Pack the MSIX
+        shell: pwsh
+        run: |
+          $makeappx = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\*\x64\makeappx.exe' | Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $makeappx) { Write-Error 'makeappx.exe not found'; exit 1 }
+          & $makeappx.FullName pack /d msix-root /p Rolewise.msix /o
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Rolewise-msix
+          path: Rolewise.msix
