@@ -41,6 +41,7 @@ import { Mascot } from '@/components/brand/Mascot';
 import { CtaIllustration } from '@/components/landing/CtaIllustration';
 import { openRowi } from '@/lib/rowi-events';
 import { DOWNLOADS } from '@/lib/downloads';
+import { InstallHelp } from '@/components/apps/InstallHelp';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
@@ -1485,9 +1486,9 @@ function GetTheApp() {
             Rolewise on your <span className="rwl-serif">desktop</span> and phone
           </h2>
           <p className="mt-5 max-w-[460px] text-[17px] leading-relaxed text-[#5E554B]">
-            Keep your prep one click away. The desktop app opens straight to your dashboard, in its own window, and stays up to date by itself.
+            Keep your prep one click away, in its own window.
           </p>
-          <div className="mt-9 flex flex-col gap-3 sm:flex-row">
+          <div className="mt-9 flex flex-wrap gap-3">
             <a
               href={DOWNLOADS.windows}
               className="inline-flex min-h-[54px] items-center justify-center gap-3 rounded-2xl bg-[#1A1714] px-6 text-left text-white transition hover:bg-[#3B342D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D] focus-visible:ring-offset-2"
@@ -1508,23 +1509,16 @@ function GetTheApp() {
                 <span className="text-[16px] font-semibold">Mac</span>
               </span>
             </a>
+            <InstallHelp />
           </div>
           <Link
             href="/install"
             className="mt-6 inline-flex min-h-[44px] items-center gap-2 text-[15px] font-medium text-[#1A1714] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A1714]"
           >
             <Smartphone className="h-4 w-4" aria-hidden />
-            On a phone? Install from your browser
+            Get it on your phone
             <ArrowRight className="h-4 w-4" aria-hidden />
           </Link>
-          <ul className="mt-8 grid max-w-[460px] gap-3 text-[14px] text-[#5E554B] sm:grid-cols-2">
-            {['Free during early access', 'Windows 10 and 11', 'Intel and Apple Silicon Macs', 'Android and iPhone'].map((t) => (
-              <li key={t} className="flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#1A1714]" aria-hidden />
-                {t}
-              </li>
-            ))}
-          </ul>
         </div>
 
         <div data-reveal className="relative mx-auto w-full max-w-[640px] pb-10 lg:pb-14">
