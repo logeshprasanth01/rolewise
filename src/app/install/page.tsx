@@ -5,6 +5,24 @@ import Link from 'next/link';
 import { ArrowRight, CheckCircle2, Download, Laptop, Monitor, Smartphone } from 'lucide-react';
 import { usePwaInstall, type Platform } from '@/lib/pwa';
 
+const RELEASE = 'https://github.com/logeshprasanth01/rolewise/releases/latest/download';
+const DESKTOP_DOWNLOADS = [
+  {
+    id: 'windows',
+    label: 'Download for Windows',
+    note: 'Windows 10 and 11',
+    href: `${RELEASE}/Rolewise_1.0.0_x64-setup.exe`,
+    firstOpen: 'If Windows shows “Windows protected your PC”, click More info, then Run anyway.',
+  },
+  {
+    id: 'mac',
+    label: 'Download for Mac',
+    note: 'Intel and Apple Silicon',
+    href: `${RELEASE}/Rolewise_1.0.0_universal.dmg`,
+    firstOpen: 'Open the .dmg and drag Rolewise to Applications. The first time, right-click Rolewise and choose Open.',
+  },
+];
+
 type Guide = { id: Exclude<Platform, 'other'>; title: string; icon: React.ElementType; steps: string[] };
 
 const GUIDES: Guide[] = [
@@ -109,10 +127,30 @@ export default function InstallPage() {
           </div>
         </header>
 
-        <section aria-labelledby="install-steps" className="mt-14">
-          <h2 id="install-steps" className="sr-only">
-            How to install
-          </h2>
+        <section aria-labelledby="desktop-app" className="mt-14">
+          <h2 id="desktop-app" className="text-xl font-bold tracking-tight">Desktop app</h2>
+          <p className="mt-1 text-sm text-[#6B6259]">A real app for your computer, in its own window. No browser needed.</p>
+          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            {DESKTOP_DOWNLOADS.map((d) => (
+              <article key={d.id} className="flex flex-col rounded-2xl border border-[#E6E0D7] bg-white p-5">
+                <a
+                  href={d.href}
+                  className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#1A1714] px-5 text-sm font-semibold text-white hover:bg-[#3B342D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D]"
+                >
+                  <Download className="h-4 w-4" aria-hidden />
+                  {d.label}
+                </a>
+                <p className="mt-3 text-xs font-semibold text-[#3B342D]">{d.note}</p>
+                <p className="mt-1 text-xs leading-relaxed text-[#6B6259]">{d.firstOpen}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section aria-labelledby="install-steps-title" className="mt-14">
+          <h2 id="install-steps-title" className="text-xl font-bold tracking-tight">Install from your browser</h2>
+          <p className="mt-1 text-sm text-[#6B6259]">Works on any device, including phones.</p>
+          <div className="mt-5" />
           <div className="grid gap-4 sm:grid-cols-2">
             {ordered.map((g) => {
               const Icon = g.icon;
