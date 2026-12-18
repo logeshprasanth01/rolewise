@@ -1,0 +1,24 @@
+[package]
+name = "rolewise-desktop"
+version = "1.0.0"
+description = "Rolewise desktop app for Windows and Mac"
+authors = ["Logesh Prasanth"]
+edition = "2021"
+
+[lib]
+name = "rolewise_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-opener = "2"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

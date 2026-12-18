@@ -1,0 +1,14 @@
+{
+  "name": "rolewise-desktop",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Rolewise desktop app for Windows and Mac (Tauri). Opens the live Rolewise app in its own window.",
+  "scripts": {
+    "tauri": "tauri",
+    "icons": "tauri icon app-icon.png",
+    "build": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}

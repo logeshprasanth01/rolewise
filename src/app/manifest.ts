@@ -7,7 +7,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: 'Rolewise',
     short_name: 'Rolewise',
     description: 'Prepare for the role. Not just the interview. Role fit, prep plans, mock interviews and a job tracker.',
-    start_url: '/',
+    start_url: '/auth?source=app',
     scope: '/',
     display: 'standalone',
     display_override: ['standalone', 'minimal-ui'],

@@ -1,0 +1,57 @@
+# Builds the Rolewise desktop app for Windows and Mac and attaches the installers
+# to a DRAFT GitHub release (nothing is public until you press Publish).
+# Run it by pushing a tag like desktop-v1.0.0, or from the Actions tab (Run workflow).
+name: Desktop app release
+
+on:
+  push:
+    tags: ['desktop-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-latest
+            args: ''
+          - platform: macos-latest
+            args: '--target universal-apple-darwin'
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri -> target
+
+      - name: Install desktop build tools
+        working-directory: desktop
+        run: npm ci
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: desktop
+          tagName: desktop-v__VERSION__
+          releaseName: 'Rolewise Desktop v__VERSION__'
+          releaseBody: |
+            Rolewise for Windows and Mac.
+            Windows: download the .exe (or .msi) and run it.
+            Mac: download the .dmg, open it and drag Rolewise to Applications.
+          releaseDraft: true
+          prerelease: false
+          args: ${{ matrix.args }}

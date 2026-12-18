@@ -29,6 +29,7 @@ import { BootScreen } from '@/components/layout/BootScreen';
 import { Mascot } from '@/components/brand/Mascot';
 import { openRowi } from '@/lib/rowi-events';
 import { Avatar, HeaderActions } from '@/components/layout/HeaderActions';
+import { isInstalledApp } from '@/lib/pwa';
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -68,10 +69,17 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   };
 
   useEffect(() => {
+    if (isLoading) return;
+    const inApp = isInstalledApp();
+    // The installed app is the product itself: it never shows the marketing page.
+    if (inApp && pathname?.startsWith('/welcome')) {
+      router.replace(session ? '/' : '/auth');
+      return;
+    }
     if (isPublicPage) return;
-    if (!isLoading && !session && pathname !== '/auth' && !pathname?.startsWith('/auth/')) {
-      // Signed-out visitors to the home page see the public landing page first.
-      router.replace(pathname === '/' ? '/welcome' : '/auth');
+    if (!session && pathname !== '/auth' && !pathname?.startsWith('/auth/')) {
+      // Signed-out visitors to the home page see the public landing page first (the app goes to sign-in).
+      router.replace(pathname === '/' && !inApp ? '/welcome' : '/auth');
     }
   }, [isLoading, session, pathname, router, isPublicPage]);
 

@@ -17,10 +17,33 @@ let installedNow = false;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
+const APP_FLAG = 'rolewise-installed-app';
+
+/**
+ * True when Rolewise runs as an installed app: the browser-installed app (standalone window)
+ * or the Windows/Mac desktop app, which opens /auth?app=desktop the first time.
+ */
+export function isInstalledApp(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (isStandalone()) return true;
+  try {
+    return window.localStorage.getItem(APP_FLAG) === '1';
+  } catch {
+    return false;
+  }
+}
+
 let started = false;
 export function startPwa() {
   if (started || typeof window === 'undefined') return;
   started = true;
+  try {
+    if (new URLSearchParams(window.location.search).get('app') === 'desktop') {
+      window.localStorage.setItem(APP_FLAG, '1');
+    }
+  } catch {
+    // storage unavailable: standalone detection still works
+  }
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault(); // keep it for our own button instead of the mini bar
     deferred = e as BeforeInstallPromptEvent;
