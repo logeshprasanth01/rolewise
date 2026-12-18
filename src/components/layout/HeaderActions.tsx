@@ -2,7 +2,8 @@
 
 import React, { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Bell, ChevronRight, LogOut, Settings, User, X } from 'lucide-react';
+import { Bell, ChevronRight, Download, LogOut, Settings, User, X } from 'lucide-react';
+import { usePwaInstall } from '@/lib/pwa';
 
 type Panel = 'none' | 'notifications' | 'account';
 
@@ -23,6 +24,7 @@ export function HeaderActions({
   onSignOut: () => void;
 }) {
   const [open, setOpen] = useState<Panel>('none');
+  const pwa = usePwaInstall();
   const rootRef = useRef<HTMLDivElement>(null);
   const notifPanelRef = useRef<HTMLDivElement>(null);
   const accountPanelRef = useRef<HTMLDivElement>(null);
@@ -154,6 +156,7 @@ export function HeaderActions({
             </div>
             <MenuLink href="/profile" icon={User} label="My profile" onPick={close} autofocus />
             <MenuLink href="/settings" icon={Settings} label="Settings" onPick={close} />
+            {!pwa.installed && <MenuLink href="/install" icon={Download} label="Install app" onPick={close} />}
             <button
               type="button"
               role="menuitem"

@@ -38,7 +38,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const pathname = usePathname();
   const router = useRouter();
   const { userName, session, isLoading, signOut } = useAuth();
-  const isPublicPage = ['/welcome', '/privacy', '/terms'].some((p) => pathname?.startsWith(p));
+  const isPublicPage = ['/welcome', '/privacy', '/terms', '/install'].some((p) => pathname?.startsWith(p));
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [headerQuery, setHeaderQuery] = useState('');
