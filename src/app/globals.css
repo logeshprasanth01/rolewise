@@ -484,65 +484,20 @@ html, body {
    Boot screen (session restore)
    ─────────────────────────────────────────────────────────── */
 @keyframes rw-boot-in {
-  from { opacity: 0; transform: translateY(8px); filter: blur(6px); }
-  to   { opacity: 1; transform: translateY(0); filter: blur(0); }
+  from { opacity: 0; transform: scale(.92); }
+  to   { opacity: 1; transform: scale(1); }
 }
-@keyframes rw-boot-orb {
-  0%, 100% { transform: translate(-50%, -50%) scale(1); opacity: .75; }
-  50%      { transform: translate(-50%, -50%) scale(1.12); opacity: 1; }
+@keyframes rw-boot-breathe {
+  0%, 100% { transform: scale(1);    background-color: rgba(255,216,77,.30); }
+  50%      { transform: scale(1.07); background-color: rgba(255,216,77,.48); }
 }
-@keyframes rw-boot-orbit { to { transform: rotate(360deg); } }
+
 @keyframes rw-boot-track {
   0%   { left: -35%; width: 35%; }
   50%  { width: 50%; }
   100% { left: 100%; width: 35%; }
 }
-@keyframes rw-boot-word {
-  0%   { opacity: 0; transform: translateY(6px); }
-  12%, 88% { opacity: 1; transform: translateY(0); }
-  100% { opacity: 0; transform: translateY(-6px); }
-}
-
-.rw-boot {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  background: linear-gradient(160deg, #FAF8F5 0%, #F7F5F1 55%, #EEE8E0 100%);
-}
-.rw-boot::before {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 46%;
-  width: 560px;
-  height: 560px;
-  border-radius: 9999px;
-  z-index: -1;
-  background: radial-gradient(circle, rgba(255,216,77,.42) 0%, rgba(255,216,77,.12) 38%, rgba(255,216,77,0) 70%);
-  filter: blur(20px);
-  animation: rw-boot-orb 3.6s ease-in-out infinite;
-}
-.rw-boot-content { animation: rw-boot-in 700ms cubic-bezier(.22,1,.36,1) both; }
-.rw-boot-mark {
-  position: relative;
-  width: 76px;
-  height: 76px;
-  border-radius: 24px;
-  background: #FFFFFF;
-  border: 1px solid #E6E0D7;
-  box-shadow: 0 24px 50px -18px rgba(26,23,20,.28);
-}
-.rw-boot-orbit {
-  position: absolute;
-  inset: -10px;
-  border-radius: 30px;
-  background: conic-gradient(from 0deg, rgba(255,216,77,0) 0deg, rgba(255,216,77,0) 250deg, #FFD84D 330deg, rgba(255,216,77,0) 360deg);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  padding: 2px;
-  animation: rw-boot-orbit 1.8s linear infinite;
-}
+/* Thin progress bar used on the role fit and preparation loading states */
 .rw-boot-track { position: relative; overflow: hidden; }
 .rw-boot-track > span {
   position: absolute;
@@ -552,12 +507,35 @@ html, body {
   background: linear-gradient(90deg, rgba(26,23,20,0), #1A1714 40%, #FFD84D 100%);
   animation: rw-boot-track 1.5s cubic-bezier(.65,0,.35,1) infinite;
 }
-.rw-boot-word { animation: rw-boot-word 1.8s ease-in-out both; }
+
+/* Loading screen: app icon on a breathing halo, like a native app launch */
+.rw-boot { background: #FAF8F4; }
+.rw-boot-content { animation: rw-boot-in 420ms cubic-bezier(.22,1,.36,1) 180ms both; }
+.rw-boot-halo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 120px;
+  height: 120px;
+  border-radius: 34px;
+  background-color: rgba(255,216,77,.30);
+  animation: rw-boot-breathe 1.8s ease-in-out 600ms infinite;
+}
+.rw-boot-tile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 88px;
+  height: 88px;
+  border-radius: 24px;
+  background: #1A1714;
+  box-shadow: 0 10px 24px -10px rgba(26,23,20,.45);
+}
 
 @media (prefers-reduced-motion: reduce) {
   .rw-processing-backdrop, .rw-processing-panel, .rw-processing-tile,
   .rw-processing-fill::after, .rw-step-ring, .rw-step-done,
-  .rw-boot::before, .rw-boot-content, .rw-boot-orbit, .rw-boot-track > span, .rw-boot-word {
+  .rw-boot-content, .rw-boot-halo, .rw-boot-track > span {
     animation: none !important;
   }
   .rw-boot-track > span { left: 0; width: 100%; opacity: .35; }
