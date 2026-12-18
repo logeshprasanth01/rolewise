@@ -32,12 +32,15 @@ import {
   HelpCircle,
   XCircle,
   PenLine,
+  Laptop,
+  Smartphone,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { RolewiseLogo } from '@/components/brand/RolewiseLogo';
 import { Mascot } from '@/components/brand/Mascot';
 import { CtaIllustration } from '@/components/landing/CtaIllustration';
 import { openRowi } from '@/lib/rowi-events';
+import { DOWNLOADS } from '@/lib/downloads';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
@@ -1456,6 +1459,101 @@ function Trust() {
   );
 }
 
+/* ------------------------------------------------------------------ */
+/* Get the app                                                         */
+/* ------------------------------------------------------------------ */
+
+/** Windows mark: four tiles. */
+function WindowsMark({ className = '' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 16 16" className={className} aria-hidden="true" fill="currentColor">
+      <rect x="1" y="1" width="6.5" height="6.5" rx="0.6" />
+      <rect x="8.5" y="1" width="6.5" height="6.5" rx="0.6" />
+      <rect x="1" y="8.5" width="6.5" height="6.5" rx="0.6" />
+      <rect x="8.5" y="8.5" width="6.5" height="6.5" rx="0.6" />
+    </svg>
+  );
+}
+
+function GetTheApp() {
+  return (
+    <section id="apps" aria-labelledby="apps-title" className="scroll-mt-20 bg-[#FFFFFF] py-24 lg:py-28">
+      <div className="mx-auto grid max-w-[1240px] items-center gap-14 px-5 md:px-8 lg:grid-cols-[0.9fr_1.1fr]">
+        <div>
+          <Eyebrow>Apps</Eyebrow>
+          <h2 id="apps-title" data-reveal className="mt-5 max-w-[560px] text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] [text-wrap:balance] sm:text-[52px]">
+            Rolewise on your <span className="rwl-serif">desktop</span> and phone
+          </h2>
+          <p className="mt-5 max-w-[460px] text-[17px] leading-relaxed text-[#5E554B]">
+            Keep your prep one click away. The desktop app opens straight to your dashboard, in its own window, and stays up to date by itself.
+          </p>
+          <div className="mt-9 flex flex-col gap-3 sm:flex-row">
+            <a
+              href={DOWNLOADS.windows}
+              className="inline-flex min-h-[54px] items-center justify-center gap-3 rounded-2xl bg-[#1A1714] px-6 text-left text-white transition hover:bg-[#3B342D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D] focus-visible:ring-offset-2"
+            >
+              <WindowsMark className="h-5 w-5" />
+              <span className="flex flex-col leading-tight">
+                <span className="text-[11px] text-white/70">Download for</span>
+                <span className="text-[16px] font-semibold">Windows</span>
+              </span>
+            </a>
+            <a
+              href={DOWNLOADS.mac}
+              className="inline-flex min-h-[54px] items-center justify-center gap-3 rounded-2xl bg-[#1A1714] px-6 text-left text-white transition hover:bg-[#3B342D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D] focus-visible:ring-offset-2"
+            >
+              <Laptop className="h-5 w-5" aria-hidden />
+              <span className="flex flex-col leading-tight">
+                <span className="text-[11px] text-white/70">Download for</span>
+                <span className="text-[16px] font-semibold">Mac</span>
+              </span>
+            </a>
+          </div>
+          <Link
+            href="/install"
+            className="mt-6 inline-flex min-h-[44px] items-center gap-2 text-[15px] font-medium text-[#1A1714] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A1714]"
+          >
+            <Smartphone className="h-4 w-4" aria-hidden />
+            On a phone? Install from your browser
+            <ArrowRight className="h-4 w-4" aria-hidden />
+          </Link>
+          <ul className="mt-8 grid max-w-[460px] gap-3 text-[14px] text-[#5E554B] sm:grid-cols-2">
+            {['Free during early access', 'Windows 10 and 11', 'Intel and Apple Silicon Macs', 'Android and iPhone'].map((t) => (
+              <li key={t} className="flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#1A1714]" aria-hidden />
+                {t}
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div data-reveal className="relative mx-auto w-full max-w-[640px] pb-10 lg:pb-14">
+          <div className="overflow-hidden rounded-2xl border border-black/10 bg-white shadow-[0_40px_80px_-30px_rgba(26,23,20,0.45)]">
+            <div className="flex items-center justify-center gap-2 border-b border-[#E6E0D7] bg-[#FAF8F4] px-4 py-2.5" aria-hidden>
+              <img src="/app-icons/icon-192.png" alt="" className="h-4 w-4 rounded-[4px]" />
+              <span className="text-[12px] font-medium text-[#5E554B]">Rolewise</span>
+            </div>
+            <img
+              src="/landing/v2-dashboard.webp"
+              alt="The Rolewise desktop app showing the dashboard"
+              loading="lazy"
+              className="block aspect-[16/10] w-full object-cover object-top"
+            />
+          </div>
+          <div className="absolute -bottom-2 right-2 w-[26%] min-w-[96px] overflow-hidden rounded-[22px] border-[5px] border-[#1A1714] bg-white shadow-[0_24px_48px_-16px_rgba(26,23,20,0.5)] sm:right-6">
+            <img
+              src="/landing/m-dashboard.webp"
+              alt="Rolewise on a phone"
+              loading="lazy"
+              className="block aspect-[9/19] w-full object-cover object-top"
+            />
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function Faq() {
   const [open, setOpen] = useState<number | null>(0);
   return (
@@ -1648,6 +1746,7 @@ export function Landing() {
         <FirstTen />
         <Moments />
         <Trust />
+        <GetTheApp />
         <Faq />
 
         <section className="px-5 pb-12 md:px-8">
@@ -1695,6 +1794,7 @@ export function Landing() {
                 <li><a href="#product" onClick={() => setTab('jobs')} className="inline-flex min-h-[32px] items-center hover:text-[#1A1714]">Find jobs</a></li>
                 <li><a href="#fit" className="inline-flex min-h-[32px] items-center hover:text-[#1A1714]">Fit score</a></li>
                 <li><a href="#practice" className="inline-flex min-h-[32px] items-center hover:text-[#1A1714]">Practice</a></li>
+                <li><Link href="/install" className="inline-flex min-h-[32px] items-center hover:text-[#1A1714]">Apps</Link></li>
               </ul>
             </div>
             <div>

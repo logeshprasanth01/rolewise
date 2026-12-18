@@ -4,21 +4,21 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, CheckCircle2, Download, Laptop, Monitor, Smartphone } from 'lucide-react';
 import { usePwaInstall, type Platform } from '@/lib/pwa';
+import { DOWNLOADS } from '@/lib/downloads';
 
-const RELEASE = 'https://github.com/logeshprasanth01/rolewise/releases/latest/download';
 const DESKTOP_DOWNLOADS = [
   {
     id: 'windows',
     label: 'Download for Windows',
     note: 'Windows 10 and 11',
-    href: `${RELEASE}/Rolewise_1.0.0_x64-setup.exe`,
+    href: DOWNLOADS.windows,
     firstOpen: 'If Windows shows “Windows protected your PC”, click More info, then Run anyway.',
   },
   {
     id: 'mac',
     label: 'Download for Mac',
     note: 'Intel and Apple Silicon',
-    href: `${RELEASE}/Rolewise_1.0.0_universal.dmg`,
+    href: DOWNLOADS.mac,
     firstOpen: 'Open the .dmg and drag Rolewise to Applications. The first time, right-click Rolewise and choose Open.',
   },
 ];
